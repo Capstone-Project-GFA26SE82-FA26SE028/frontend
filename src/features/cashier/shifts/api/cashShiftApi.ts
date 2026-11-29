@@ -59,3 +59,31 @@ export function cashShiftError(error: unknown) {
     )
   return error instanceof Error ? error.message : 'Không thể hoàn tất yêu cầu.'
 }
+
+export async function getShiftReconciliation(
+  shiftId: string,
+  signal: AbortSignal,
+) {
+  const { data } = await axiosClient.get<
+    CashShiftResponse<{
+      expectedCash: number
+      canClose: boolean
+      blockers: { code: string; message: string }[]
+    }>
+  >(`/cash-shifts/${shiftId}/reconciliation`, { signal })
+  return result(data)
+}
+
+export async function closeCashShift(
+  shiftId: string,
+  values: {
+    actualCash: number
+    cashHandleOver: number
+    differenceReason?: string
+  },
+) {
+  const { data } = await axiosClient.post<
+    CashShiftResponse<{ shiftReportId: string }>
+  >(`/cash-shifts/${shiftId}/close`, values)
+  return result(data)
+}

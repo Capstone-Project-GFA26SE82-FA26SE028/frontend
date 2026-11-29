@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useCashShift } from '../hooks/useCashShift'
 import { cashShiftError } from '../api/cashShiftApi'
 import { openingCashSchema } from '../schemas/cashShiftSchema'
+import { CloseShiftModal } from '../components/CloseShiftModal'
 
 export function CashShiftPage() {
   const model = useCashShift()
@@ -16,6 +17,7 @@ export function CashShiftPage() {
 
 function ShiftContent({ model }: { model: ReturnType<typeof useCashShift> }) {
   const [amount, setAmount] = useState('0')
+  const [closingShiftId, setClosingShiftId] = useState<string | null>(null)
   const { user, restaurantId, workspace, open } = model
   const shift = workspace.data?.shift
   const ownsShift =
@@ -88,6 +90,15 @@ function ShiftContent({ model }: { model: ReturnType<typeof useCashShift> }) {
             >
               Kiểm tra ca
             </button>
+            {ownsShift && (
+              <button
+                type="button"
+                className="btn-primary ml-2"
+                onClick={() => setClosingShiftId(shift.cashShiftId)}
+              >
+                Đóng ca
+              </button>
+            )}
           </>
         ) : (
           <form
@@ -159,6 +170,13 @@ function ShiftContent({ model }: { model: ReturnType<typeof useCashShift> }) {
           </form>
         )}
       </div>
+      {closingShiftId && (
+        <CloseShiftModal
+          key={closingShiftId}
+          shiftId={closingShiftId}
+          onClose={() => setClosingShiftId(null)}
+        />
+      )}
     </section>
   )
 }

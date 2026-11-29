@@ -19,6 +19,7 @@ export async function registerRestaurant(
   } | null,
   business: File,
   safety: File,
+  logo: File,
 ) {
   const form = new FormData()
   form.append('RegistrationId', registrationId)
@@ -41,6 +42,7 @@ export async function registerRestaurant(
   }
   form.append('BusinessCertificateImage', business)
   form.append('FoodSafetyCertificateImage', safety)
+  form.append('LogoImage', logo)
   const { data } = await axiosClient.post<AuthResponse<RegistrationReceipt>>(
     '/restaurant-registrations',
     form,

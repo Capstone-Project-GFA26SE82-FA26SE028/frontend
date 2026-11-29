@@ -41,6 +41,7 @@ export function RestaurantRegisterPage() {
   const registrationId = useRef<string | null>(null)
   const businessRef = useRef<HTMLInputElement>(null)
   const safetyRef = useRef<HTMLInputElement>(null)
+  const logoRef = useRef<HTMLInputElement>(null)
   const {
     register,
     handleSubmit,
@@ -83,7 +84,8 @@ export function RestaurantRegisterPage() {
     }
     const business = businessRef.current?.files?.[0]
     const safety = safetyRef.current?.files?.[0]
-    for (const file of [business, safety]) {
+    const logo = logoRef.current?.files?.[0]
+    for (const file of [business, safety, logo]) {
       if (
         !file ||
         file.size === 0 ||
@@ -91,7 +93,7 @@ export function RestaurantRegisterPage() {
         !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
       ) {
         setError(
-          'Vui lòng chọn đủ hai ảnh JPEG, PNG hoặc WebP, mỗi ảnh không quá 2 MiB.',
+          'Vui lòng chọn ảnh đại diện nhà hàng và đủ hai ảnh giấy tờ. Mỗi ảnh phải là JPEG, PNG hoặc WebP, tối đa 2 MiB.',
         )
         return
       }
@@ -105,6 +107,7 @@ export function RestaurantRegisterPage() {
           account?.success ? account.data : null,
           business!,
           safety!,
+          logo!,
         ),
       )
     } catch (cause) {
@@ -331,11 +334,16 @@ export function RestaurantRegisterPage() {
                     />
                   </section>
                   <section className="space-y-4 border-t border-slate-100 pt-6">
-                    <h2 className="text-lg font-bold">3. Giấy tờ xác minh</h2>
+                    <h2 className="text-lg font-bold">3. Ảnh nhà hàng và giấy tờ xác minh</h2>
                     <p id="document-help" className="text-sm text-muted">
-                      Mỗi giấy tờ cần một ảnh JPEG, PNG hoặc WebP, tối đa 2 MiB.
+                      Chọn đủ ba ảnh JPEG, PNG hoặc WebP, mỗi ảnh tối đa 2 MiB.
                     </p>
                     {[
+                      {
+                        id: 'restaurant-logo',
+                        label: 'Ảnh đại diện nhà hàng',
+                        ref: logoRef,
+                      },
                       {
                         id: 'business',
                         label: 'Giấy chứng nhận đăng ký kinh doanh',
@@ -358,6 +366,7 @@ export function RestaurantRegisterPage() {
                           id={doc.id}
                           ref={doc.ref}
                           type="file"
+                          required
                           accept="image/jpeg,image/png,image/webp"
                           aria-describedby="document-help"
                           className="field mt-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:text-emerald-800"
