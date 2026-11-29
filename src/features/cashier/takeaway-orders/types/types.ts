@@ -1,3 +1,5 @@
+export type TakeawayQueueStatus = 'PendingConfirmation' | 'ReadyForPickup'
+
 export type CashierTakeawayOrder = {
   orderId: string
   orderNumber: string
