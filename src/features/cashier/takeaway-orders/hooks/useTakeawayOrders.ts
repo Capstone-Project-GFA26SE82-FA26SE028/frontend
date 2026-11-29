@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
-import { acceptTakeawayOrder, getOrdersAwaitingConfirmation } from '../api/takeawayOrdersApi'
-import type { CashierTakeawayOrder } from '../types/types'
+import { acceptTakeawayOrder, collectTakeawayOrder, getTakeawayOrders } from '../api/takeawayOrdersApi'
+import type { CashierTakeawayOrder, TakeawayQueueStatus } from '../types/types'
 
-export function useTakeawayOrders(restaurantId: string, userId: string) {
+export function useTakeawayOrders(restaurantId: string, userId: string, status: TakeawayQueueStatus) {
   const queryClient = useQueryClient()
   const queryKey = ['cashier', 'takeaway-orders', restaurantId, userId]
   const orders = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => getOrdersAwaitingConfirmation(restaurantId, signal),
+    queryKey: [...queryKey, status],
+    queryFn: ({ signal }) => getTakeawayOrders(restaurantId, status, signal),
     enabled: !!restaurantId,
     retry: false,
     refetchInterval: 5000,
@@ -18,5 +18,17 @@ export function useTakeawayOrders(restaurantId: string, userId: string) {
     onSuccess: () => toast.success('Đã xác nhận đơn và chuyển món xuống bếp.'),
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   })
-  return { orders, accept }
+  const collect = useMutation({
+    mutationFn: ({ order, pickupCode }: { order: CashierTakeawayOrder; pickupCode: string }) =>
+      collectTakeawayOrder(restaurantId, order, pickupCode),
+    onSuccess: (_, { order }) => {
+      queryClient.setQueryData<CashierTakeawayOrder[]>(
+        [...queryKey, 'ReadyForPickup'],
+        (current) => current?.filter((entry) => entry.orderId !== order.orderId),
+      )
+      toast.success('Đã xác nhận giao món cho khách.')
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  })
+  return { orders, accept, collect }
 }
