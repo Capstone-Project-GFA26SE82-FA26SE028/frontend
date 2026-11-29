@@ -16,11 +16,11 @@ export function BillSummary({
   )
   return (
     <>
-      <div className="flex-1 overflow-x-auto px-5">
+      <div className="flex-1 overflow-x-auto px-4">
         <table data-receipt className="w-full text-left text-sm">
           <thead className="border-b border-slate-100 text-xs font-medium uppercase tracking-wide text-slate-500">
             <tr>
-              <th scope="col" className="py-3">
+              <th scope="col" className="py-2">
                 Tên món
               </th>
               <th scope="col" className="px-2 text-center">
@@ -34,8 +34,8 @@ export function BillSummary({
           <tbody className="divide-y divide-slate-100">
             {bill.items.map((line) => (
               <tr key={line.billLineId}>
-                <td className="py-4">
-                  <p className="font-medium">{line.item.name}</p>
+                <td className="py-2.5">
+                  <p className="wrap-anywhere font-medium">{line.item.name}</p>
                   <p data-receipt-hide className="mt-1 text-xs text-slate-500">
                     {money.format(line.unitPriceSnapshot)}
                   </p>

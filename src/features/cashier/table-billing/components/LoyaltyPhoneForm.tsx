@@ -17,7 +17,7 @@ export function LoyaltyPhoneForm({
 
   return (
     <form
-      className="space-y-2 border-b border-slate-100 px-5 py-4"
+      className="space-y-1.5 border-b border-slate-100 px-4 py-2"
       onSubmit={(event) => {
         event.preventDefault()
         if (assign.isPending) return
@@ -31,7 +31,7 @@ export function LoyaltyPhoneForm({
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor={id} className="text-sm font-semibold text-slate-700">
+        <label htmlFor={id} className="text-xs font-semibold text-slate-700">
           Số điện thoại tích điểm
         </label>
         {customerRef && (
@@ -56,9 +56,9 @@ export function LoyaltyPhoneForm({
             if (assign.isError) assign.reset()
           }}
           placeholder="Nhập số điện thoại"
-          className="min-h-11 min-w-0 flex-1 basis-36 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
+          className="min-h-9 min-w-0 flex-1 basis-36 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
         />
-        <button type="submit" className="btn-secondary min-h-11" disabled={!phone.trim() || assign.isPending}>
+        <button type="submit" className="btn-secondary min-h-9 rounded-lg px-3 py-1.5 disabled:opacity-50" disabled={!phone.trim() || assign.isPending}>
           {assign.isPending ? 'Đang lưu…' : customerRef ? 'Cập nhật số' : 'Lưu'}
         </button>
       </div>
