@@ -43,6 +43,8 @@ export function RegistrationDetail({
     },
   })
   const item = detail.data
+  const logoUrl = item?.restaurant.logoUrl?.trim()
+  const [failedLogo, setFailedLogo] = useState<string | null>(null)
   return (
     <Modal
       title="Chi tiết hồ sơ nhà hàng"
@@ -74,12 +76,25 @@ export function RegistrationDetail({
                 <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800">
                   {statusLabels[item.status]}
                 </span>
-                <h3 className="mt-4 text-xl font-bold">
-                  {item.restaurant.restaurantName}
-                </h3>
-                <p className="mt-1 break-all text-xs text-slate-500">
-                  Mã hồ sơ: {item.registrationId}
-                </p>
+                <div className="mt-4 flex items-center gap-4">
+                  {logoUrl && /^https?:\/\//i.test(logoUrl) && logoUrl !== failedLogo && (
+                    <img
+                      src={logoUrl}
+                      alt={`Ảnh đại diện ${item.restaurant.restaurantName}`}
+                      className="size-16 shrink-0 rounded-xl border border-slate-200 object-cover"
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailedLogo(logoUrl)}
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <h3 className="break-words text-xl font-bold">
+                      {item.restaurant.restaurantName}
+                    </h3>
+                    <p className="mt-1 break-all text-xs text-slate-500">
+                      Mã hồ sơ: {item.registrationId}
+                    </p>
+                  </div>
+                </div>
               </div>
               <dl className="grid gap-4 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
                 {[
