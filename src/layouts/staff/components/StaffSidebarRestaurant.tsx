@@ -1,38 +1,13 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { useAppSelector } from '../../../app/hooks'
 import { Icon } from '../../../components/Icon/Icon'
-import { getOnlineRestaurants } from '../../../features/customer/restaurants/api/restaurantApi'
 
 export function StaffSidebarRestaurant({ collapsed }: { collapsed: boolean }) {
-  const restaurantId = useAppSelector(
-    (state) => state.auth.session?.user.restaurantId,
-  )
+  const user = useAppSelector((state) => state.auth.session?.user)
   const [failedLogo, setFailedLogo] = useState<string>()
-  const restaurant = useQuery({
-    queryKey: ['sidebar-restaurant', restaurantId],
-    enabled: !!restaurantId,
-    staleTime: 60_000,
-    queryFn: async ({ signal }) => {
-      for (let page = 1; ; page++) {
-        const result = await getOnlineRestaurants(page, 100, signal)
-        const item = result.items.find(
-          (entry) => entry.restaurantId === restaurantId,
-        )
-        if (item) return item
-        if (
-          !result.items.length ||
-          result.page * result.pageSize >= result.totalCount
-        )
-          return null
-      }
-    },
-  })
-  if (!restaurantId) return null
-  const logo = restaurant.data?.logoUrl
-  const label =
-    restaurant.data?.restaurantName ||
-    (restaurant.isPending ? 'Đang tải nhà hàng…' : 'Nhà hàng được phân công')
+  if (!user?.restaurantId) return null
+  const logo = user.restaurantLogoUrl?.trim()
+  const label = user.restaurantName?.trim() || 'Nhà hàng được phân công'
 
   return (
     <div

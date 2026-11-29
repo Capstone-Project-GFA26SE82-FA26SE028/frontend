@@ -33,7 +33,7 @@ export function TakeawayOrdersPage() {
   return (
     <div lang="vi" className="min-h-dvh bg-[#faf9f6] text-[#173e32]">
       <HomeHeader />
-      <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8 lg:max-w-6xl">
         <Link to="/restaurants" className="inline-flex items-center gap-2 text-sm font-semibold text-brand">
           <Icon name="chevron" size={16} className="rotate-180" />
           Xem nhà hàng
@@ -46,7 +46,7 @@ export function TakeawayOrdersPage() {
               type="button"
               aria-pressed={status === value}
               onClick={() => changeStatus(value)}
-              className="min-h-11 shrink-0 border-b-2 border-transparent px-3 text-sm font-medium text-muted hover:text-brand aria-pressed:border-brand aria-pressed:text-brand"
+              className="min-h-11 shrink-0 border-b-2 border-transparent px-3 py-2 text-center text-sm font-medium text-muted hover:text-brand aria-pressed:border-brand aria-pressed:text-brand lg:min-w-0 lg:grow lg:shrink lg:px-2"
             >
               {label}
             </button>

@@ -3,7 +3,25 @@ import type { CashierTakeawayOrder, TakeawayQueueStatus } from '../types/types'
 
 type Response<T> = { isSuccess: boolean; message?: string; result: T }
 
-export async function getTakeawayOrders(restaurantId: string, status: TakeawayQueueStatus, signal: AbortSignal) {
+export async function rejectTakeawayOrder(
+  restaurantId: string,
+  order: CashierTakeawayOrder,
+  reason: string,
+) {
+  const { data } = await axiosClient.post<Response<CashierTakeawayOrder>>(
+    `/restaurants/${restaurantId}/takeaway-orders/${order.orderId}/reject`,
+    { version: order.version, reason },
+  )
+  if (!data.isSuccess || !data.result)
+    throw new Error(data.message || 'Không thể từ chối đơn.')
+  return data.result
+}
+
+export async function getTakeawayOrders(
+  restaurantId: string,
+  status: Exclude<TakeawayQueueStatus, 'Refunds'> | 'Cancelled' | 'Rejected',
+  signal: AbortSignal,
+) {
   const orders = new Map<string, CashierTakeawayOrder>()
   const pageSize = 50
   for (let page = 1; ; page++) {

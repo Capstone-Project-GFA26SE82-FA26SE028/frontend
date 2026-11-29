@@ -3,19 +3,25 @@ import { cashShiftError } from '../../shifts/api/cashShiftApi'
 import type { useTakeawayOrders } from '../hooks/useTakeawayOrders'
 import type { CashierTakeawayOrder, TakeawayQueueStatus } from '../types/types'
 import { TakeawayPickupForm } from './TakeawayPickupForm'
+import { TakeawayRefundPanel } from './TakeawayRefundPanel'
+import { takeawayRefundAmount } from '../utils/takeawayRefundAmount'
+import { RejectTakeawayOrderButton } from './RejectTakeawayOrderButton'
 import { printTakeawayOrder } from '../utils/printTakeawayOrder'
 
 export function TakeawayOrderDetails({
   selected,
+  restaurantId,
   status,
   listHasError,
   accept,
   collect,
+  reject,
 }: {
   selected?: CashierTakeawayOrder
+  restaurantId: string
   status: TakeawayQueueStatus
   listHasError: boolean
-} & Pick<ReturnType<typeof useTakeawayOrders>, 'accept' | 'collect'>) {
+} & Pick<ReturnType<typeof useTakeawayOrders>, 'accept' | 'collect' | 'reject'>) {
   const canAccept = selected?.status === 'PendingConfirmation' &&
     selected.paymentStatus === 'Paid' && !selected.cancellationRequested && !!selected.version
   const canCollect = selected?.status === 'ReadyForPickup' &&
@@ -46,7 +52,7 @@ export function TakeawayOrderDetails({
           </div>
           <div className="flex justify-between gap-3 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600 sm:px-5">
             <span>Món đã đặt</span>
-            <span>Thành tiền</span>
+            {status !== 'Refunds' && <span>Thành tiền</span>}
           </div>
           <ul className="divide-y divide-slate-100 px-4 sm:px-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
             {selected.items.map((item) => (
@@ -58,17 +64,22 @@ export function TakeawayOrderDetails({
                   ))}
                   {item.note && <p className="text-xs text-slate-500">{item.note}</p>}
                 </div>
-                <span className="shrink-0 font-medium tabular-nums">{formatCurrency(item.lineTotal)}</span>
+                {status !== 'Refunds' && <span className="shrink-0 font-medium tabular-nums">{formatCurrency(item.lineTotal)}</span>}
               </li>
             ))}
           </ul>
-          <div className="mt-auto shrink-0 border-t border-slate-100 bg-slate-50/70 px-4 py-3.5 sm:px-5">
+          <div className={`mt-auto shrink-0 border-t border-slate-100 bg-slate-50/70 px-4 py-3.5 sm:px-5 ${status === 'Refunds' ? 'lg:max-h-[65%] lg:overflow-y-auto' : ''}`}>
             <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
-              <span>Tổng tiền</span>
-              <span className="text-xl font-bold tabular-nums text-emerald-800">{formatCurrency(selected.totalAmount)}</span>
+              <span>{status === 'Refunds' ? 'Số tiền hoàn' : 'Tổng tiền'}</span>
+              <span className="text-xl font-bold tabular-nums text-emerald-800">{formatCurrency(status === 'Refunds' ? takeawayRefundAmount(selected) : selected.totalAmount)}</span>
             </div>
-            {selected.cancellationRequested && <p className="mb-3 text-sm text-amber-800">Đơn đang có yêu cầu hủy.</p>}
-            {status === 'ReadyForPickup' ? (
+            {status !== 'Refunds' && selected.cancellationRequested && <p className="mb-3 text-sm text-amber-800">Đơn đang có yêu cầu hủy.</p>}
+            {status === 'Refunds' ? (
+              <>
+                {selected.cancellationReason && <p className="mb-3 text-sm text-slate-600">Lý do: {selected.cancellationReason}</p>}
+                <TakeawayRefundPanel key={selected.orderId} restaurantId={restaurantId} order={selected} disabled={listHasError} />
+              </>
+            ) : status === 'ReadyForPickup' ? (
               <TakeawayPickupForm
                 key={selected.orderId}
                 disabled={!canCollect || listHasError || collect.isPending}
@@ -82,9 +93,17 @@ export function TakeawayOrderDetails({
                 {accept.isError && accept.variables?.orderId === selected.orderId && (
                   <p role="alert" className="mb-3 text-sm text-rose-700">{cashShiftError(accept.error)}</p>
                 )}
-                <button type="button" className="btn-primary w-full" disabled={!canAccept || listHasError || accept.isPending} onClick={() => accept.mutate(selected)}>
-                  {accept.isPending && accept.variables?.orderId === selected.orderId ? 'Đang xác nhận…' : 'Xác nhận và chuyển bếp'}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <RejectTakeawayOrderButton
+                    key={selected.orderId}
+                    order={selected}
+                    reject={reject}
+                    disabled={!canAccept || listHasError || accept.isPending}
+                  />
+                  <button type="button" className="btn-primary flex-1" disabled={!canAccept || listHasError || accept.isPending || reject.isPending} onClick={() => accept.mutate(selected)}>
+                    {accept.isPending && accept.variables?.orderId === selected.orderId ? 'Đang xác nhận…' : 'Xác nhận và chuyển bếp'}
+                  </button>
+                </div>
               </>
             )}
           </div>

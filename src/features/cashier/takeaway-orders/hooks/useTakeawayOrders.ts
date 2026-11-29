@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
-import { acceptTakeawayOrder, collectTakeawayOrder, getTakeawayOrders } from '../api/takeawayOrdersApi'
+import { acceptTakeawayOrder, collectTakeawayOrder, getTakeawayOrders, rejectTakeawayOrder } from '../api/takeawayOrdersApi'
 import type { CashierTakeawayOrder, TakeawayQueueStatus } from '../types/types'
 
 export function useTakeawayOrders(restaurantId: string, userId: string, status: TakeawayQueueStatus) {
@@ -8,7 +8,19 @@ export function useTakeawayOrders(restaurantId: string, userId: string, status: 
   const queryKey = ['cashier', 'takeaway-orders', restaurantId, userId]
   const orders = useQuery({
     queryKey: [...queryKey, status],
-    queryFn: ({ signal }) => getTakeawayOrders(restaurantId, status, signal),
+    queryFn: async ({ signal }) => {
+      if (status !== 'Refunds') return getTakeawayOrders(restaurantId, status, signal)
+      const [cancelled, rejected] = await Promise.all([
+        getTakeawayOrders(restaurantId, 'Cancelled', signal),
+        getTakeawayOrders(restaurantId, 'Rejected', signal),
+      ])
+      return [...cancelled, ...rejected]
+        .filter((order) => order.paymentStatus === 'RefundPending' || order.paymentStatus === 'Refunded')
+        .sort((a, b) =>
+          Number(b.paymentStatus === 'RefundPending') - Number(a.paymentStatus === 'RefundPending') ||
+          Date.parse(b.createdAt) - Date.parse(a.createdAt),
+        )
+    },
     enabled: !!restaurantId,
     retry: false,
     refetchInterval: 5000,
@@ -30,5 +42,19 @@ export function useTakeawayOrders(restaurantId: string, userId: string, status: 
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   })
-  return { orders, accept, collect }
+  const reject = useMutation({
+    mutationFn: ({ order, reason }: { order: CashierTakeawayOrder; reason: string }) =>
+      rejectTakeawayOrder(restaurantId, order, reason),
+    onSuccess: (order) => {
+      queryClient.setQueryData<CashierTakeawayOrder[]>(
+        [...queryKey, 'PendingConfirmation'],
+        (current) => order.status === 'PendingConfirmation'
+          ? current?.map((entry) => entry.orderId === order.orderId ? order : entry)
+          : current?.filter((entry) => entry.orderId !== order.orderId),
+      )
+      toast.success(order.status === 'Rejected' ? 'Đã từ chối đơn.' : 'Đã gửi yêu cầu từ chối đơn.')
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  })
+  return { orders, accept, collect, reject }
 }

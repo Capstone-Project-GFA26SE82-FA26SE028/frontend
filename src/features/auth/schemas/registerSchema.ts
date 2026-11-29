@@ -36,3 +36,17 @@ export const registerSchema = z
     path: ['confirmPassword'],
     message: 'Mật khẩu nhập lại không khớp.',
   })
+
+export const customerRegisterSchema = registerSchema.safeExtend({
+  userName: z
+    .string()
+    .trim()
+    .normalize('NFC')
+    .min(3, 'Tên đăng nhập phải có ít nhất 3 ký tự.')
+    .max(100, 'Tên đăng nhập không quá 100 ký tự.')
+    .regex(
+      /^[\p{L}\p{Nd}._-]+$/u,
+      'Tên đăng nhập chỉ dùng chữ cái, chữ số, dấu chấm, gạch dưới hoặc gạch ngang.',
+    )
+    .regex(/[\p{L}\p{Nd}]/u, 'Tên đăng nhập phải có ít nhất một chữ cái hoặc chữ số.'),
+})

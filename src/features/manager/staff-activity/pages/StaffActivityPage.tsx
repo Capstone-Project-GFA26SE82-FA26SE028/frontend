@@ -19,9 +19,9 @@ import { useStaffActivity } from '../hooks/useStaffActivity'
 import type { LiveStaffActivity } from '../api/staffActivityApi'
 
 const labels: Record<string, string> = {
-  AccountAudit: 'Nh?t k? t?i kho?n',
-  ItemCancellation: 'Y?u c?u h?y m?n',
-  BillAdjustment: '?i?u ch?nh h?a ??n',
+  AccountAudit: 'Nhật ký tài khoản',
+  ItemCancellation: 'Yêu cầu hủy món',
+  BillAdjustment: 'Điều chỉnh hóa đơn',
 }
 export function StaffActivityPage() {
   const [search, setSearch] = useState('')
@@ -45,18 +45,17 @@ export function StaffActivityPage() {
       <PageHeading
         eyebrow="Theo dõi vận hành"
         title="Hoạt động nhân viên"
-        description="Xem trước thao tác nhân viên, lý do và dữ liệu trước/sau trong nhật ký chỉ đọc."
+        description="Xem ai đã thực hiện thao tác và đối tượng liên quan."
       />
       <OperationsTabs />
       {!activity.enabled && (
         <Panel className="mb-4 p-4">
-          T?i kho?n c?n ???c g?n nh? h?ng ?? xem ho?t ??ng.
+          Tài khoản cần được gán nhà hàng để xem hoạt động.
         </Panel>
       )}
       {activity.enabled && (
         <>
           <OperationsRefresh
-            updatedAt={activity.dataUpdatedAt}
             refreshing={activity.isFetching}
             refresh={() => void activity.refetch()}
           />
@@ -126,8 +125,9 @@ export function StaffActivityPage() {
                   <thead className="bg-slate-50">
                     <tr>
                       <th>Ghi nhận lúc (UTC+7)</th>
-                      <th>Nhân viên / Bàn / Đơn</th>
+                      <th>Người thực hiện</th>
                       <th>Thao tác</th>
+                      <th>Đối tượng</th>
                       <th>Chi tiết</th>
                     </tr>
                   </thead>
@@ -137,13 +137,13 @@ export function StaffActivityPage() {
                         <td className="whitespace-nowrap">
                           {dateLabel(record.timestamp)}
                         </td>
-                        <td className="break-all text-sm">
-                          {record.staffName || 'Chưa ghi nhận'}
-                          <p className="mt-1 text-xs text-slate-400">
-                            {record.target}
-                          </p>
+                        <td className="break-words text-sm font-medium">
+                          {record.staffName?.trim() || 'Chưa ghi nhận'}
                         </td>
                         <td>{record.actionDescription}</td>
+                        <td className="break-words text-sm">
+                          {record.target.trim() || 'Chưa ghi nhận'}
+                        </td>
                         <td className="break-all text-xs text-slate-400">
                           <button
                             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
@@ -175,10 +175,20 @@ export function StaffActivityPage() {
         >
           <div className="space-y-4 p-6">
             <p className="font-semibold">{selected.actionDescription}</p>
-            <p className="text-sm">
-              {selected.staffName} · {dateLabel(selected.timestamp)}
-            </p>
-            <p className="text-sm">{selected.target}</p>
+            <dl className="grid gap-3 rounded-xl bg-slate-50 p-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-slate-500">Người thực hiện</dt>
+                <dd className="mt-1 font-medium">{selected.staffName?.trim() || 'Chưa ghi nhận'}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Đối tượng</dt>
+                <dd className="mt-1 font-medium">{selected.target.trim() || 'Chưa ghi nhận'}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Thời gian (UTC+7)</dt>
+                <dd className="mt-1">{dateLabel(selected.timestamp)}</dd>
+              </div>
+            </dl>
             <div>
               <h3 className="text-sm font-semibold">Lý do</h3>
               <p className="mt-1 text-sm text-slate-500">
