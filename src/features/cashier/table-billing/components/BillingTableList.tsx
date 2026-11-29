@@ -58,6 +58,19 @@ export function BillingTableList({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          aria-label="Làm mới danh sách bàn và hóa đơn"
+          title="Làm mới"
+          className="ml-auto grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+          disabled={list.isFetching || areas.isFetching}
+          onClick={() => {
+            void list.refetch()
+            void areas.refetch()
+          }}
+        >
+          <Icon name="refresh" size={16} />
+        </button>
       </header>
       <div className="space-y-3 border-b border-slate-100 p-4">
         <label className="relative block">
@@ -97,7 +110,7 @@ export function BillingTableList({
           ))}
         </div>
       </div>
-      <div className="flex-1 space-y-5 bg-slate-50/70 p-3 sm:p-4">
+      <div className="min-h-0 flex-1 space-y-5 bg-slate-50/70 p-3 sm:p-4 lg:overflow-y-auto lg:overscroll-contain">
         {list.isPending && <p role="status">Đang tải danh sách…</p>}
         {list.isError && (
           <p role="alert" className="text-sm text-rose-700">

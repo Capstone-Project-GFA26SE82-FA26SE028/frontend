@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { cashShiftError } from '../../shifts/api/cashShiftApi'
 import { useCashShift } from '../../shifts/hooks/useCashShift'
@@ -6,7 +7,6 @@ import { BillingTableList } from '../components/BillingTableList'
 import { BillingDetails } from '../components/BillingDetails'
 import { usePrepareBill } from '../hooks/usePrepareBill'
 import { entryKey } from '../utils/billingDisplay'
-import { BillingToolbar } from '../components/BillingToolbar'
 import { usePayOsPaymentStatus } from '../hooks/usePayOsPaymentStatus'
 
 export function TableBillingPage() {
@@ -49,7 +49,6 @@ export function TableBillingPage() {
       restaurantId={restaurantId}
       cashShiftId={shift.cashShiftId}
       cashRegisterId={shift.cashRegisterId}
-      openedAt={shift.openedAt}
     />
   )
 }
@@ -58,12 +57,10 @@ function BillingDesk({
   restaurantId,
   cashShiftId,
   cashRegisterId,
-  openedAt,
 }: {
   restaurantId: string
   cashShiftId: string
   cashRegisterId: string
-  openedAt: string
 }) {
   const model = useTableBilling(restaurantId, cashShiftId)
   const watchPayment = usePayOsPaymentStatus(restaurantId, cashShiftId)
@@ -74,18 +71,24 @@ function BillingDesk({
   })
   const searchInput = useRef<HTMLInputElement>(null)
 
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if (
+        event.key !== 'F2' ||
+        event.defaultPrevented ||
+        document.querySelector('dialog[open]')
+      )
+        return
+      event.preventDefault()
+      searchInput.current?.focus()
+    }
+    window.addEventListener('keydown', focusSearch)
+    return () => window.removeEventListener('keydown', focusSearch)
+  }, [searchInput])
+
   return (
-    <div className="flex w-full min-w-0 flex-col gap-3 self-stretch">
-      <BillingToolbar
-        openedAt={openedAt}
-        searchInput={searchInput}
-        refreshing={model.list.isFetching || model.areas.isFetching}
-        onRefresh={() => {
-          void model.list.refetch()
-          void model.areas.refetch()
-        }}
-      />
-      <div className="grid flex-1 content-start gap-3 lg:content-stretch lg:grid-cols-[minmax(0,1fr)_420px] 2xl:grid-cols-[minmax(0,1fr)_480px]">
+    <div className="flex w-full min-h-0 min-w-0 flex-col gap-3 self-stretch">
+      <div className="grid min-h-0 flex-1 content-start gap-3 lg:grid-rows-[minmax(0,1fr)] lg:content-stretch lg:grid-cols-[minmax(0,1fr)_420px] 2xl:grid-cols-[minmax(0,1fr)_480px]">
         <BillingTableList model={model} searchInput={searchInput} />
         <BillingDetails
           selected={model.selected}
@@ -103,4 +106,3 @@ function BillingDesk({
     </div>
   )
 }
-import { useRef } from 'react'

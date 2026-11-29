@@ -89,10 +89,10 @@ export function BillingDetails({
   }
 
   return (
-    <section ref={detailsRef} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+    <section ref={detailsRef} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:overflow-y-auto lg:overscroll-contain">
+      <header className="flex items-start justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
         <div className="min-w-0 flex-1">
-          <h2 className="break-words text-xl font-bold">
+          <h2 className="break-words text-lg font-bold">
             {selected && selected.tables.some((table) => table.tableCode) && 'Bàn '}
             {selected ? tableName(selected) : 'Hóa đơn'}
           </h2>
