@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Icon } from '../../../components/Icon/Icon'
-import { registerSchema } from '../schemas/registerSchema'
+import { customerRegisterSchema } from '../schemas/registerSchema'
 import { useRegister } from '../hooks/useRegister'
 import { registerErrorMessage } from '../api/authApi'
 import type { RegisterFormValues } from '../types/types'
@@ -17,9 +17,10 @@ export function RegisterForm() {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
-    resolver: zodResolver(registerSchema),
+    resolver: zodResolver(customerRegisterSchema),
     defaultValues: {
       fullName: '',
+      userName: '',
       email: '',
       phoneNumber: '',
       password: '',
@@ -34,6 +35,7 @@ export function RegisterForm() {
         try {
           await mutation.mutateAsync({
             fullName: values.fullName,
+            userName: values.userName,
             email: values.email,
             phoneNumber: values.phoneNumber,
             password: values.password,
@@ -69,6 +71,32 @@ export function RegisterForm() {
               {errors.fullName.message}
             </p>
           )}
+        </div>
+
+        <div>
+          <label htmlFor="register-userName" className="text-sm font-semibold">
+            Tên đăng nhập
+          </label>
+          <input
+            id="register-userName"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            placeholder="nguyenvana"
+            className="field mt-2"
+            {...register('userName')}
+            aria-invalid={!!errors.userName}
+            aria-describedby="register-userName-help"
+          />
+          <p
+            id="register-userName-help"
+            role={errors.userName ? 'alert' : undefined}
+            className={`mt-1.5 text-xs ${errors.userName ? 'text-rose-700' : 'text-slate-500'}`}
+          >
+            {errors.userName?.message || 'Từ 3 đến 100 ký tự, không có khoảng trắng.'}
+          </p>
         </div>
 
         <div>

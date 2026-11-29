@@ -8,6 +8,7 @@ import { formatCurrency } from '../../../../utils/currency'
 import { takeawayOrderError } from '../api/takeawayOrderApi'
 import { saveTakeawayPaymentReturn } from '../utils/takeawayPaymentReturn'
 import { useTakeawayCheckout, useTakeawayOrder } from '../hooks/useTakeawayCheckout'
+import { RefundAccountForm } from '../components/RefundAccountForm'
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -24,7 +25,7 @@ export function TakeawayCheckoutPage() {
   return (
     <div className="min-h-dvh bg-[#faf9f6] text-[#173e32]" lang="vi">
       <HomeHeader />
-      <main className="mx-auto w-full max-w-xl px-4 py-6 sm:px-6">
+      <main className={`mx-auto w-full max-w-xl px-4 py-6 sm:px-6 ${orderId ? 'lg:max-w-6xl' : ''}`}>
         <Link
           className="inline-flex min-h-10 items-center gap-2 rounded-md text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           to={orderId ? '/takeaway-orders' : basePath + '/cart'}
@@ -136,7 +137,24 @@ function TakeawayPayment({ restaurantId, orderId, userId }: { restaurantId: stri
         <>
           <p className="break-all text-sm text-muted">{detail.orderNumber}</p>
           <h2 className="text-lg font-semibold">{statusLabels[detail.status] ?? 'Đang cập nhật trạng thái đơn'}</h2>
+          {detail.status === 'Rejected' && detail.cancellationReason?.trim() && (
+            <div className="space-y-1 rounded-xl bg-stone-50 p-4 text-sm">
+              <h3 className="font-semibold">Lý do từ chối</h3>
+              <p className="whitespace-pre-wrap break-words text-muted">{detail.cancellationReason.trim()}</p>
+            </div>
+          )}
           {detail.paymentStatus === 'Paid' && <p className="text-sm font-medium text-emerald-800">Đã thanh toán</p>}
+          {detail.paymentStatus === 'RefundPending' && (
+            <p className="text-sm font-medium text-amber-800">Chờ hoàn tiền</p>
+          )}
+          {detail.paymentStatus === 'Refunded' && (
+            <div className="space-y-2 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
+              <p className="font-semibold">Đã hoàn tiền</p>
+              {detail.refundEvidence && URL.canParse(detail.refundEvidence) && new URL(detail.refundEvidence).protocol === 'https:' && (
+                <a className="underline" href={detail.refundEvidence} target="_blank" rel="noreferrer">Xem biên lai hoàn tiền</a>
+              )}
+            </div>
+          )}
           {!!detail.items?.length && (
             <section className="border-t border-stone-100 pt-4">
               <h3 className="text-sm font-semibold">Món đã đặt</h3>
@@ -165,6 +183,10 @@ function TakeawayPayment({ restaurantId, orderId, userId }: { restaurantId: stri
           {detail.status === 'ReadyForPickup' && detail.pickupCode && (
             <p className="break-all rounded-xl bg-emerald-50 p-3 text-sm">Mã nhận món <strong>{detail.pickupCode}</strong></p>
           )}
+          {userId && detail.paymentStatus === 'RefundPending' &&
+            (detail.status === 'Cancelled' || detail.status === 'Rejected') && (
+              <RefundAccountForm key={`${userId}:${restaurantId}:${orderId}`} restaurantId={restaurantId} orderId={orderId} userId={userId} />
+            )}
           {checkoutUrl ? (
             <a
               className="btn-primary w-full"

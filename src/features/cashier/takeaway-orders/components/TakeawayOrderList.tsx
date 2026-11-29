@@ -3,10 +3,12 @@ import { formatCurrency } from '../../../../utils/currency'
 import { cashShiftError } from '../../shifts/api/cashShiftApi'
 import type { useTakeawayOrders } from '../hooks/useTakeawayOrders'
 import type { TakeawayQueueStatus } from '../types/types'
+import { takeawayRefundAmount } from '../utils/takeawayRefundAmount'
 
 const queues = [
   { status: 'PendingConfirmation', label: 'Chờ xác nhận' },
   { status: 'ReadyForPickup', label: 'Sẵn sàng nhận món' },
+  { status: 'Refunds', label: 'Hoàn tiền' },
 ] as const
 
 export function TakeawayOrderList({
@@ -56,7 +58,7 @@ export function TakeawayOrderList({
       {orders.isError && <p role="alert" className="p-5 text-sm text-rose-700">{cashShiftError(orders.error)}</p>}
       {orders.isSuccess && !orders.data.length && (
         <p className="flex-1 bg-slate-50/70 px-4 py-12 text-center text-sm text-slate-600">
-          {status === 'ReadyForPickup' ? 'Chưa có đơn sẵn sàng nhận món.' : 'Chưa có đơn online chờ xác nhận.'}
+          {status === 'Refunds' ? 'Chưa có đơn hoàn tiền.' : status === 'ReadyForPickup' ? 'Chưa có đơn sẵn sàng nhận món.' : 'Chưa có đơn online chờ xác nhận.'}
         </p>
       )}
       <ul className="min-h-0 max-h-[50dvh] flex-1 space-y-1 overflow-y-auto overscroll-contain bg-slate-50/70 p-2 empty:hidden lg:max-h-none">
@@ -75,7 +77,14 @@ export function TakeawayOrderList({
                 <span className="block truncate text-sm font-semibold">{order.pickupName || 'Khách đặt online'}</span>
                 <span className="block truncate text-xs text-slate-500">{order.orderNumber}</span>
               </span>
-              <span className="shrink-0 text-sm font-semibold tabular-nums text-emerald-800">{formatCurrency(order.totalAmount)}</span>
+                <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-emerald-800">
+                  {formatCurrency(status === 'Refunds' ? takeawayRefundAmount(order) : order.totalAmount)}
+                  {status === 'Refunds' && (
+                    <span className="block text-xs font-normal text-slate-600">
+                      {order.paymentStatus === 'Refunded' ? 'Đã hoàn tiền' : 'Chờ hoàn tiền'}
+                    </span>
+                  )}
+                </span>
             </button>
           </li>
         ))}

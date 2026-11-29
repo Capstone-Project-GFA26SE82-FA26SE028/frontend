@@ -62,6 +62,7 @@ export function useTakeawayOrder(restaurantId: string, orderId: string, userId?:
     queryFn: ({ signal }) => getTakeawayOrder(restaurantId, orderId, signal),
     retry: false,
     refetchInterval: ({ state }) =>
+      state.data?.paymentStatus === 'RefundPending' ||
       ['PendingPayment', 'PendingConfirmation', 'Accepted', 'Cooking', 'ReadyForPickup'].includes(state.data?.status ?? '') ? 5000 : false,
   })
 }

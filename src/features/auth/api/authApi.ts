@@ -33,6 +33,7 @@ function parseResult<T>(response: AuthResponse<T>): T {
 export async function registerCustomer(input: RegisterInput) {
   const { data } = await authClient.post<AuthResponse<null>>('/auth/register', {
     fullName: input.fullName,
+    userName: input.userName,
     email: input.email,
     phoneNumber: input.phoneNumber,
     password: input.password,

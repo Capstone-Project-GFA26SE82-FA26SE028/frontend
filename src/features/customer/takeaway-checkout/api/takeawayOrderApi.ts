@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { axiosClient } from '../../../../api/axiosClient'
 
-import type { TakeawayOrder, TakeawayOrderRequest } from '../types/types'
+import type { RefundAccount, RefundAccountValues, TakeawayOrder, TakeawayOrderRequest } from '../types/types'
 
 type OrderResponse = { isSuccess: boolean; message?: string; result: TakeawayOrder }
 
@@ -36,4 +36,30 @@ export function takeawayOrderError(error: unknown) {
     return 'Không thể xử lý đơn mang đi. Vui lòng thử lại.'
   }
   return error instanceof Error ? error.message : 'Không thể xử lý đơn mang đi.'
+}
+
+type RefundAccountResponse = { isSuccess: boolean; message?: string; result: RefundAccount }
+
+function readRefundAccount(data: RefundAccountResponse) {
+  if (!data.isSuccess || !data.result)
+    throw new Error(data.message || 'Không thể tải thông tin nhận hoàn tiền.')
+  return data.result
+}
+
+export async function getRefundAccount(restaurantId: string, orderId: string, signal: AbortSignal) {
+  const { data } = await axiosClient.get<RefundAccountResponse>(
+    `/restaurants/${restaurantId}/takeaway-orders/${orderId}/refund/account`,
+    { signal },
+  )
+  return readRefundAccount(data)
+}
+
+export async function saveRefundAccount(restaurantId: string, orderId: string, values: RefundAccountValues) {
+  const { data } = await axiosClient.put<RefundAccountResponse>(
+    `/restaurants/${restaurantId}/takeaway-orders/${orderId}/refund/account`,
+    values,
+  )
+  const account = readRefundAccount(data)
+  if (!account.submitted) throw new Error('Chưa xác nhận được thông tin đã gửi.')
+  return account
 }

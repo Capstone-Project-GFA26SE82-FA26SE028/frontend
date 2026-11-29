@@ -7,6 +7,8 @@ export type AuthUser = {
   avatarUrl?: string | null
   isActive: boolean
   restaurantId?: string | null
+  restaurantName?: string | null
+  restaurantLogoUrl?: string | null
   provisioningPending?: boolean
 }
 export type AuthSession = {
@@ -25,6 +27,7 @@ export type AuthResponse<T> = {
 export type LoginInput = { email: string; password: string }
 export type RegisterInput = {
   fullName: string
+  userName: string
   email: string
   phoneNumber: string
   password: string

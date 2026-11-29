@@ -3,6 +3,8 @@ export type TakeawayOrder = {
   orderNumber: string
   status: string
   paymentStatus: string | null
+  refundEvidence?: string | null
+  cancellationReason?: string | null
   checkoutUrl: string | null
   pickupCode: string | null
   totalAmount: number
@@ -15,6 +17,14 @@ export type TakeawayOrder = {
     options: { optionId: string; name: string; quantity: number }[]
   }[]
 }
+
+export type RefundAccountValues = {
+  bankName: string
+  accountNumber: string
+  accountHolder: string
+}
+
+export type RefundAccount = RefundAccountValues & { submitted: boolean }
 
 export type TakeawayOrderRequest = {
   cartId: string
