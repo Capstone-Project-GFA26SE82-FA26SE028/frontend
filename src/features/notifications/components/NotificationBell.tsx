@@ -1,40 +1,42 @@
 import { useState } from 'react'
-import { Icon } from '../../../../components/Icon/Icon'
-import { Modal } from '../../../../components/Modal/Modal'
-import { useAppSelector } from '../../../../app/hooks'
-import { useKdsNotifications } from '../hooks/useKdsNotifications'
-import { KdsNotificationsPage } from '../pages/KdsNotificationsPage'
+import { Icon } from '../../../components/Icon/Icon'
+import { Modal } from '../../../components/Modal/Modal'
+import { useAppSelector } from '../../../app/hooks'
+import { useNotifications } from '../hooks/useNotifications'
+import { useNotificationSound } from '../hooks/useNotificationSound'
+import { NotificationsPanel } from '../pages/NotificationsPanel'
 import { notificationError, unreadLabel } from '../utils/notification'
 
-export function KdsNotificationBell() {
+export function NotificationBell({ dark = false }: { dark?: boolean }) {
   const user = useAppSelector((s) => s.auth.session?.user)
-  return <NotificationBell key={`${user?.userId}:${user?.restaurantId}`} />
+  return <NotificationDialog dark={dark} role={user?.roleId} key={`${user?.userId}:${user?.restaurantId}`} />
 }
 
-function NotificationBell() {
+function NotificationDialog({ dark, role }: { dark: boolean; role?: string }) {
   const [open, setOpen] = useState(false)
-  const model = useKdsNotifications(open)
+  const model = useNotifications(open)
+  useNotificationSound(model.unread.data?.count)
   const count = model.unread.data?.count || 0
   return (
     <>
       <button
         type="button"
-        aria-label={`Thông báo bếp, ${count} chưa đọc`}
+        aria-label={`Thông báo, ${count} chưa đọc`}
         aria-haspopup="dialog"
         aria-expanded={open}
         title={
           model.unread.isError
             ? notificationError(model.unread.error)
-            : 'Thông báo bếp'
+            : 'Thông báo'
         }
         onClick={() => setOpen(true)}
-        className="relative flex size-11 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-emerald-50"
+        className={`relative flex size-10 shrink-0 items-center justify-center rounded-xl ${dark ? 'text-white hover:bg-white/10' : 'text-slate-600 hover:bg-emerald-50'}`}
       >
-        <Icon name="bell" size={21} />
+        <Icon name="bell" size={19} />
         {count > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -right-1 top-0 rounded-full bg-rose-600 px-1.5 text-xs font-bold leading-5 text-white"
+            className="absolute right-0 top-0 min-w-4 rounded-full bg-emerald-700 px-1 text-center text-[10px] font-bold leading-4 text-white"
           >
             {unreadLabel(count)}
           </span>
@@ -52,7 +54,7 @@ function NotificationBell() {
           : `${count} thông báo chưa đọc`}
       </span>
       {open && (
-        <Modal title="Thông báo bếp" size="wide" onClose={() => setOpen(false)}>
+        <Modal title="Thông báo" onClose={() => setOpen(false)}>
           {model.unread.isError && (
             <div role="alert" className="px-5 pt-4 text-sm text-rose-700">
               {notificationError(model.unread.error)}
@@ -65,7 +67,7 @@ function NotificationBell() {
               </button>
             </div>
           )}
-          <KdsNotificationsPage model={model} />
+          <NotificationsPanel model={model} role={role} />
         </Modal>
       )}
     </>

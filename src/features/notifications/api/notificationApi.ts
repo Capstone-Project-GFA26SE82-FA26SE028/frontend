@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { axiosClient } from '../../../../api/axiosClient'
+import { axiosClient } from '../../../api/axiosClient'
 import { NOTIFICATION_PAGE_SIZE } from '../constants/notification'
 import {
   notificationPageSchema,

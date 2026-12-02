@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAppSelector } from '../../../../app/hooks'
+import { useAppSelector } from '../../../app/hooks'
 import { notificationApi } from '../api/notificationApi'
 import { NOTIFICATION_POLL_MS } from '../constants/notification'
 import { notificationAccessDenied } from '../utils/notification'
@@ -20,10 +20,10 @@ const readPolicy = {
     !notificationAccessDenied(query.state.error),
 }
 
-export function useKdsNotifications(open: boolean) {
+export function useNotifications(open: boolean) {
   const user = useAppSelector((s) => s.auth.session?.user)
   const client = useQueryClient()
-  const key = ['kitchen-notifications', user?.userId, user?.restaurantId]
+  const key = ['notifications', user?.userId, user?.restaurantId]
   const [page, setPage] = useState(1)
   const [type, setType] = useState('')
   const [unreadOnly, setUnreadOnly] = useState(false)

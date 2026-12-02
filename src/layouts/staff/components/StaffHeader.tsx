@@ -1,3 +1,4 @@
+import { NotificationBell } from '../../../features/notifications/components/NotificationBell'
 import { useAppSelector } from '../../../app/hooks'
 import { LogoutButton } from '../../../features/auth/components/LogoutButton'
 import { useEffect, useRef, useState } from 'react'
@@ -25,7 +26,7 @@ export function StaffHeader({
   const [profileOpen, setProfileOpen] = useState(false)
   const [failedAvatar, setFailedAvatar] = useState<string>()
   const avatarUrl = user?.avatarUrl
-  const [panel, setPanel] = useState<'notifications' | 'messages' | null>(null)
+  const [panel, setPanel] = useState<'messages' | null>(null)
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && profileOpen) {
@@ -74,16 +75,7 @@ export function StaffHeader({
           </p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-          <button
-            aria-label="Thông báo"
-            onClick={() => {
-              setProfileOpen(false)
-              setPanel('notifications')
-            }}
-            className="relative flex size-11 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-emerald-50 hover:text-emerald-700"
-          >
-            <Icon name="bell" size={21} />
-          </button>
+          <NotificationBell />
           <button
             aria-label="Tin nhắn hỗ trợ"
             title="Tin nhắn hỗ trợ"
@@ -188,31 +180,23 @@ export function StaffHeader({
       </header>
       {panel && (
         <Modal
-          title={panel === 'messages' ? 'Tin nhắn hỗ trợ' : 'Thông báo'}
+          title="Tin nhắn hỗ trợ"
           closeLabel="Đóng"
           onClose={() => setPanel(null)}
         >
           <div className="p-6">
-            {panel === 'messages' ? (
-              <div className="py-5 text-center">
-                <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
-                  <Icon name="message" size={27} />
-                </span>
-                <p className="mt-4 text-lg font-semibold">
-                  Chưa có cuộc trò chuyện
-                </p>
-                <p className="mt-2 text-sm leading-6 text-slate-500">
-                  Các cuộc trò chuyện hỗ trợ sẽ xuất hiện tại đây khi kết nối
-                  tính năng nhắn tin.
-                </p>
-              </div>
-            ) : (
-              <>
-                <p className="py-4 text-sm text-slate-500">
-                  Chưa có thông báo mới.
-                </p>
-              </>
-            )}
+            <div className="py-5 text-center">
+              <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                <Icon name="message" size={27} />
+              </span>
+              <p className="mt-4 text-lg font-semibold">
+                Chưa có cuộc trò chuyện
+              </p>
+              <p className="mt-2 text-sm leading-6 text-slate-500">
+                Các cuộc trò chuyện hỗ trợ sẽ xuất hiện tại đây khi kết nối
+                tính năng nhắn tin.
+              </p>
+            </div>
           </div>
         </Modal>
       )}
