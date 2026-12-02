@@ -1,3 +1,4 @@
+import { NotificationBell } from '../../features/notifications/components/NotificationBell'
 import { NavLink, Outlet } from 'react-router-dom'
 import { BrandLogo } from '../../components/BrandLogo/BrandLogo'
 import { useAppSelector } from '../../app/hooks'
@@ -18,14 +19,17 @@ export function CashierLayout() {
             Quầy thu ngân
           </span>
         </div>
-        <details className="relative">
-          <summary className="cursor-pointer rounded-xl bg-white/10 px-4 py-2 text-sm">
-            {user?.fullName || user?.userName}
-          </summary>
-          <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border bg-white p-2 shadow-lg">
-            <LogoutButton compact />
-          </div>
-        </details>
+        <div className="flex items-center gap-2">
+          <NotificationBell dark />
+          <details className="relative">
+            <summary className="cursor-pointer rounded-xl bg-white/10 px-4 py-2 text-sm">
+              {user?.fullName || user?.userName}
+            </summary>
+            <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border bg-white p-2 shadow-lg">
+              <LogoutButton compact />
+            </div>
+          </details>
+        </div>
       </header>
       <nav
         aria-label="Điều hướng thu ngân"

@@ -6,4 +6,4 @@ export const notificationTypes = [
   { value: 'Announcement', label: 'Thông báo nội bộ' },
 ] as const
 export const notificationButtonClass =
-  'min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-40'
+  'min-h-9 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-40'

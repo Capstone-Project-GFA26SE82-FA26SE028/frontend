@@ -5,7 +5,7 @@ import { Icon } from '../../../../components/Icon/Icon'
 import { BrandLogo } from '../../../../components/BrandLogo/BrandLogo'
 import { LogoutButton } from '../../../auth/components/LogoutButton'
 import { useKds } from '../hooks/useKds'
-import { KdsNotificationBell } from '../../notifications/components/KdsNotificationBell'
+import { NotificationBell } from '../../../notifications/components/NotificationBell'
 
 export function KdsWorkspaceHeader() {
   const { stations, stationId, setStationId, refresh, pending } = useKds()
@@ -89,7 +89,7 @@ export function KdsWorkspaceHeader() {
         >
           <Icon name="activity" size={21} />
         </button>
-        <KdsNotificationBell />
+        <NotificationBell />
         <div
           ref={accountRef}
           className="relative"
