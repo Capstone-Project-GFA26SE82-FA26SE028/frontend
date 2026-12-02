@@ -1,3 +1,4 @@
+import type { CashPaymentResult } from '../types/types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
 import { confirmCashHandover, findCashHandover, getCashHandoverError } from '../api/cashHandoverApi'
@@ -8,7 +9,7 @@ export function useCashHandover(
   registerId: string,
   shiftId: string,
   billId: string,
-  onPaid: (billId: string) => void,
+  onPaid: (payment: CashPaymentResult) => void,
 ) {
   const client = useQueryClient()
   const key = ['cashier', 'cash-handover', registerId, shiftId, billId]
@@ -27,10 +28,7 @@ export function useCashHandover(
       amount: number
     }) => confirmCashHandover(paymentId, amount),
     retry: false,
-    onSuccess: () => {
-      onPaid(billId)
-      toast.success('Đã xác nhận nhận tiền mặt.')
-    },
+    onSuccess: ({ amount, changeAmount }) => onPaid({ billId, amount, changeAmount }),
     onError: (error) => {
       const result = getCashHandoverError(error)
       if (result?.status !== 'CashReturnRequired') return

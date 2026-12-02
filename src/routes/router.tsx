@@ -6,9 +6,8 @@ import { RestaurantRegisterPage } from '../features/auth/pages/RestaurantRegiste
 import { CustomerProfilePage } from '../features/profile/pages/CustomerProfilePage'
 import { ProtectedRoute } from './ProtectedRoute'
 import { RoleRoute } from './RoleRoute'
-import { BillingFeedbackPage } from '../features/customer/billing-feedback/pages/BillingFeedbackPage'
+import { GuestReceiptPage } from '../features/customer/billing-feedback/pages/GuestReceiptPage'
 import { ReservationPage } from '../features/customer/reservation/pages/ReservationPage'
-import { PaymentPage } from '../features/customer/payment/pages/PaymentPage'
 import { OrderTrackingPage } from '../features/customer/order-tracking/pages/OrderTrackingPage'
 import { CheckoutPage } from '../features/customer/checkout/pages/CheckoutPage'
 import { CartPage } from '../features/customer/cart/pages/CartPage'
@@ -112,13 +111,11 @@ export const router = createBrowserRouter([
               { path: 'checkout', element: <CheckoutPage /> },
               { path: 'orders', element: <OrderTrackingPage /> },
               { path: 'loyalty', element: <LoyaltyPage /> },
-              { path: 'payment', element: <PaymentPage /> },
-              { path: 'bill', element: <BillingFeedbackPage /> },
-              { path: 'bill/:invoiceId', element: <BillingFeedbackPage /> },
             ],
           },
         ],
       },
+      { path: '/table-receipt/:sessionId', element: <GuestReceiptPage /> },
       { path: '/reservation', element: <ReservationPage /> },
     ],
   },

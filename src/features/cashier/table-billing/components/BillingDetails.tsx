@@ -1,3 +1,4 @@
+import type { CashPaymentResult } from '../types/types'
 import { useRef } from 'react'
 import { toast } from 'react-toastify'
 import { useQuery } from '@tanstack/react-query'
@@ -9,16 +10,19 @@ import { STATUS_NAMES, tableName } from '../utils/billingDisplay'
 import { LoyaltyPhoneForm } from './LoyaltyPhoneForm'
 import { BillVoucherForm } from './BillVoucherForm'
 import { BillSummary } from './BillSummary'
+import { RecallBillButton } from './RecallBillButton'
 import { PrintPaymentSlip } from './PrintPaymentSlip'
 import { CashHandoverModal } from './CashHandoverModal'
 import { printReceipt } from '../utils/printReceipt'
 import { CashHandoverPanel } from './CashHandoverPanel'
+import type { useTableBillingList } from '../hooks/useTableBillingList'
 import type { usePrepareBill } from '../hooks/usePrepareBill'
 
 export function BillingDetails({
   selected,
   tab,
   prepare,
+  counter,
   cashShiftId,
   cashRegisterId,
   restaurantId,
@@ -27,11 +31,12 @@ export function BillingDetails({
 }: {
   selected: BillingEntry | undefined
   tab: BillingTab
+  counter?: ReturnType<typeof useTableBillingList>
   prepare: ReturnType<typeof usePrepareBill>
   cashShiftId: string
   cashRegisterId: string
   restaurantId: string
-  onPaid: (billId: string) => void
+  onPaid: (payment: CashPaymentResult) => void
   onWatchPayOsPayment: (paymentId: string, table: string) => void
 }) {
   const detailsRef = useRef<HTMLElement>(null)
@@ -114,19 +119,38 @@ export function BillingDetails({
               className="size-1.5 shrink-0 rounded-full bg-current"
             />
             {tab === 'incoming' && selected.billId
-              ? 'Chờ thanh toán'
+              ? (selected.status === 'Prepared' ? 'Chờ giao phiếu' : 'Chờ thanh toán')
               : (STATUS_NAMES[selected.status] ?? selected.status)}
           </span>
         )}
       </header>
-      {!selected ? (
+      {counter?.sessionId && counter.bills.isError ? (
+        <div className="space-y-3 p-5">
+          <p role="alert" className="text-sm text-rose-700">{cashShiftError(counter.bills.error)}</p>
+          <button type="button" className="btn-secondary" onClick={() => void counter.bills.refetch()}>Thử lại</button>
+        </div>
+      ) : counter?.sessionId && counter.bills.isPending ? (
+        <p role="status" className="p-5 text-sm text-slate-500">Đang kiểm tra hóa đơn…</p>
+      ) : !selected ? (
         <p className="p-5 text-sm text-slate-500">
           Chọn thẻ bàn để xem hóa đơn.
         </p>
       ) : !billId ? (
         <div className="space-y-3 p-5">
           <p className="text-sm text-slate-500">Bàn này chưa có hóa đơn.</p>
-          {canPrepare && (
+          {counter ? (
+            <>
+              {counter.prepare.isError && <p role="alert" className="text-sm text-rose-700">{cashShiftError(counter.prepare.error)}</p>}
+              <button
+                type="button"
+                className="btn-primary w-full"
+                disabled={counter.prepare.isPending || counter.bills.isFetching}
+                onClick={() => counter.prepare.mutate(selected)}
+              >
+                {counter.prepare.isPending ? 'Đang lập hóa đơn…' : 'Lập hóa đơn tại quầy'}
+              </button>
+            </>
+          ) : canPrepare && (
             <>
               {prepare.isError &&
                 prepare.variables?.checkoutId === checkoutId && (
@@ -166,27 +190,39 @@ export function BillingDetails({
         <>
           {tab === 'incoming' && bill.data.status === 'Unpaid' && (
             <LoyaltyPhoneForm
-              key={billId}
+              key={`loyalty:${billId}`}
               billId={billId}
               customerRef={bill.data.customerRef}
             />
           )}
           {tab === 'incoming' && bill.data.status === 'Unpaid' && (
             <BillVoucherForm
-              key={billId}
+              key={`voucher:${billId}`}
               billId={billId}
               restaurantId={restaurantId}
               shiftId={cashShiftId}
               adjustments={bill.data.adjustments}
               actions={
-                <PrintPaymentSlip
-                  billId={billId}
-                  checkoutId={checkoutId}
-                  cashShiftId={cashShiftId}
-                  canPrintQr={selected.status === 'Prepared' || selected.status === 'Presented'}
-                  onPrint={printBill}
-                  onWatchPayment={(paymentId) => onWatchPayOsPayment(paymentId, `Bàn ${tableName(selected)}`)}
-                />
+                <>
+                  <PrintPaymentSlip
+                    billId={billId}
+                    checkoutId={checkoutId}
+                    cashShiftId={cashShiftId}
+                    canPrintQr={selected.status === 'Prepared' || selected.status === 'Presented'}
+                    onPrint={printBill}
+                    onWatchPayment={(paymentId) => onWatchPayOsPayment(paymentId, `Bàn ${tableName(selected)}`)}
+                  />
+                  {checkoutId && (selected.status === 'Presented' || selected.status === 'Prepared') && (
+                    <RecallBillButton
+                      key={checkoutId}
+                      billId={billId}
+                      checkoutId={checkoutId}
+                      tableSessionId={selected.tableSessionId}
+                      cashShiftId={cashShiftId}
+                      restaurantId={restaurantId}
+                    />
+                  )}
+                </>
               }
             />
           )}
@@ -200,7 +236,7 @@ export function BillingDetails({
           <BillSummary bill={bill.data} paid={tab === 'paid'} />
           {tab === 'paid' && bill.data.status === 'Paid' && (
             <CashHandoverPanel
-              key={billId}
+              key={`paid-handover:${billId}`}
               billId={billId}
               shiftId={cashShiftId}
               registerId={cashRegisterId}
@@ -211,7 +247,7 @@ export function BillingDetails({
           )}
           {tab === 'incoming' && bill.data.status === 'Unpaid' && (
             <CashHandoverModal
-              key={billId}
+              key={`cash-modal:${billId}`}
               table={`Bàn ${tableName(selected)}`}
               formattedTotal={new Intl.NumberFormat('vi-VN', {
                 style: 'currency',
@@ -219,6 +255,10 @@ export function BillingDetails({
               }).format(bill.data.totalAmount)}
             >
               <CashHandoverPanel
+                checkoutStatus={selected.status}
+                checkoutId={checkoutId}
+                tableSessionId={selected.tableSessionId}
+                totalAmount={bill.data.totalAmount}
                 billId={billId}
                 shiftId={cashShiftId}
                 registerId={cashRegisterId}

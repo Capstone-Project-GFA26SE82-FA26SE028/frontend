@@ -16,10 +16,10 @@ const ratings = [
 
 export function FeedbackForm({
   onSubmit,
-  isPreview,
+  orderTitle,
 }: {
-  onSubmit: (values: FeedbackFormValues) => void
-  isPreview: boolean
+  onSubmit: (values: FeedbackFormValues) => void | Promise<void>
+  orderTitle: string
 }) {
   const {
     register,
@@ -41,9 +41,9 @@ export function FeedbackForm({
       <span className="flex size-12 items-center justify-center rounded-2xl bg-mint text-brand">
         <Icon name="heart" size={24} />
       </span>
-      <h2 className="mt-5 text-xl font-bold">Bữa ăn của bạn thế nào?</h2>
+      <h2 className="mt-5 text-xl font-bold">Đánh giá</h2>
       <p className="mt-2 text-sm leading-6 text-muted">
-        Chia sẻ về món ăn và cách phục vụ để Mộc chăm chút hơn cho lần hẹn tới.
+        {orderTitle}
       </p>
       <fieldset
         className="mt-6"
@@ -95,7 +95,7 @@ export function FeedbackForm({
         htmlFor="feedback-comment"
         className="mt-6 block text-sm font-semibold"
       >
-        Lời nhắn cho Mộc{' '}
+        Nhận xét{' '}
         <span className="font-normal text-muted">(không bắt buộc)</span>
       </label>
       <textarea
@@ -105,11 +105,11 @@ export function FeedbackForm({
         maxLength={1000}
         aria-invalid={!!errors.comment}
         aria-describedby={errors.comment ? 'comment-error' : 'comment-hint'}
-        placeholder="Món nào khiến bạn thích nhất? Mộc có thể làm tốt hơn điều gì?"
+        placeholder="Bạn muốn chia sẻ điều gì?"
         className="field mt-2 resize-y"
       />
       <p id="comment-hint" className="mt-2 text-xs text-muted">
-        Tối đa 1.000 ký tự · Mỗi hóa đơn được đánh giá một lần.
+        Tối đa 1.000 ký tự · Mỗi lượt gọi món được đánh giá một lần.
       </p>
       {errors.comment && (
         <p
@@ -125,7 +125,7 @@ export function FeedbackForm({
         disabled={isSubmitting}
         className="btn-primary mt-6 w-full"
       >
-        {isPreview ? 'Gửi đánh giá mẫu' : 'Gửi đánh giá'}{' '}
+        {isSubmitting ? 'Đang gửi…' : 'Gửi đánh giá'}{' '}
         <Icon name="arrow" size={18} />
       </button>
     </form>
