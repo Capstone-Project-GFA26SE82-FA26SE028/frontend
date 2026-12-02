@@ -63,3 +63,11 @@ export type CartItem = {
 }
 
 export type CartEditTarget = { index: number; line: CartLine; version: string }
+
+export type CartRealtimeEvent = {
+  tableSessionId: string
+  cartId?: string | null
+  version?: string | null
+  action: 'updated' | 'deleted' | 'ordered' | string
+  cart?: CustomerCart | null
+}
