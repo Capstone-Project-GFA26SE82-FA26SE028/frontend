@@ -1,3 +1,9 @@
+export type CashPaymentResult = {
+  billId: string
+  amount: number
+  changeAmount: number
+}
+
 export type BillingTab = 'incoming' | 'paid'
 
 export type CashHandover = {

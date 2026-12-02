@@ -6,6 +6,7 @@ export const money = new Intl.NumberFormat('vi-VN', {
 })
 export const STATUS_NAMES: Record<string, string> = {
   Submitted: 'Chờ lập hóa đơn',
+  Frozen: 'Chờ lập hóa đơn',
   Prepared: 'Đã lập hóa đơn',
   Presented: 'Đã trình hóa đơn',
   Unpaid: 'Chờ thanh toán',

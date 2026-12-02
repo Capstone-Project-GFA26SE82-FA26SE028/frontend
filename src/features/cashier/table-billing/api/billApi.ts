@@ -41,6 +41,31 @@ export async function prepareCashierBill(
   return data.result.bill
 }
 
+export async function presentBillAtCounter(tableSessionId: string, checkoutId: string) {
+  const { data } = await axiosClient.post<{
+    isSuccess: boolean
+    message?: string | null
+    result: { checkoutStatus: string; presentedAt: string | null }
+  }>(`/table-sessions/${tableSessionId}/checkout/${checkoutId}/present-at-counter`)
+  if (!data.isSuccess || !data.result?.presentedAt)
+    throw new Error(data.message || 'Chưa xác nhận được việc giao phiếu.')
+  return data.result
+}
+
+export async function recallBill(tableSessionId: string, checkoutId: string) {
+  const { data } = await axiosClient.post<{
+    isSuccess: boolean
+    message?: string | null
+    result: { checkoutStatus: string; presentedAt: string | null }
+  }>(
+    '/table-sessions/' + tableSessionId + '/checkout/' + checkoutId + '/recall',
+    undefined,
+    { timeout: 50_000 },
+  )
+  if (!data.isSuccess || data.result?.checkoutStatus !== 'Prepared' || data.result.presentedAt !== null)
+    throw new Error(data.message || 'Chưa xác nhận được việc thu hồi phiếu.')
+}
+
 export async function getCashierBill(billId: string, signal: AbortSignal) {
   const { data } = await axiosClient.get<{
     isSuccess: boolean
