@@ -9,8 +9,7 @@ export function useTableQr(tableId: string) {
   const user = useAppSelector((state) => state.auth.session?.user)
   const restaurantId = user?.restaurantId || ''
   const actorId = user?.userId
-  const canManage =
-    !!restaurantId && ['admin', 'manager'].includes(user?.roleId || '')
+  const canManage = !!restaurantId && user?.roleId === 'manager'
   const [confirm, setConfirm] = useState(false)
   const client = useQueryClient()
   const context = useQuery({

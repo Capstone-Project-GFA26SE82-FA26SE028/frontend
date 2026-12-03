@@ -14,7 +14,8 @@ import { FoodCostPage } from '../features/manager/food-cost/pages/FoodCostPage'
 import { StockOverviewPage } from '../features/manager/stock-overview/pages/StockOverviewPage'
 import { StockHistoryPage } from '../features/manager/stock-history/pages/StockHistoryPage'
 import { StockVariancePage } from '../features/manager/stock-variance/pages/StockVariancePage'
-import { TableMonitoringPage } from '../features/manager/table-monitoring/pages/TableMonitoringPage'
+import { AreasPage } from '../features/admin/areas/pages/AreasPage'
+import { TablesPage } from '../features/admin/tables/pages/TablesPage'
 import { KitchenMonitoringPage } from '../features/manager/kitchen-monitoring/pages/KitchenMonitoringPage'
 import { StaffActivityPage } from '../features/manager/staff-activity/pages/StaffActivityPage'
 import { ProfilePage } from '../features/profile/pages/ProfilePage'
@@ -46,7 +47,8 @@ export const managerRoute: RouteObject = {
     { path: 'stock', element: <StockOverviewPage /> },
     { path: 'stock-history', element: <StockHistoryPage /> },
     { path: 'stock-variance', element: <StockVariancePage /> },
-    { path: 'table-monitoring', element: <TableMonitoringPage /> },
+    { path: 'areas', element: <AreasPage /> },
+    { path: 'table-monitoring', element: <TablesPage /> },
     { path: 'kitchen-monitoring', element: <KitchenMonitoringPage /> },
     { path: 'kitchen-stations', element: <KitchenStationsPage /> },
     { path: 'kitchen-stations/items', element: <KitchenStationItemsPage /> },

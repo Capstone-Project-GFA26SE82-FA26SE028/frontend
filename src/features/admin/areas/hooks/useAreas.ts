@@ -16,8 +16,7 @@ export function useAreas() {
   const restaurantId = user?.restaurantId || ''
   const actorId = user?.userId
   const scope = `${actorId}:${restaurantId}`
-  const canManage =
-    !!restaurantId && ['admin', 'manager'].includes(user?.roleId || '')
+  const canManage = !!restaurantId && user?.roleId === 'manager'
   const [search, setSearch] = useState(''),
     [term, setTerm] = useState(''),
     [status, setStatus] = useState('')

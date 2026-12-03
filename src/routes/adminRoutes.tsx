@@ -2,8 +2,6 @@ import { DashboardPage } from '../features/admin/dashboard/pages/DashboardPage'
 import { HealthPage } from '../features/admin/health/pages/HealthPage'
 import { PaymentMethodsPage } from '../features/admin/payment-methods/pages/PaymentMethodsPage'
 import { TaxFeesPage } from '../features/admin/tax-fees/pages/TaxFeesPage'
-import { TablesPage } from '../features/admin/tables/pages/TablesPage'
-import { AreasPage } from '../features/admin/areas/pages/AreasPage'
 import { RolesPage } from '../features/admin/roles/pages/RolesPage'
 import { UsersPage } from '../features/admin/users/pages/UsersPage'
 import { ProfilePage } from '../features/profile/pages/ProfilePage'
@@ -18,8 +16,6 @@ export const adminRoute: RouteObject = {
     { path: 'profile', element: <ProfilePage /> },
     { path: 'users', element: <UsersPage /> },
     { path: 'roles', element: <RolesPage /> },
-    { path: 'areas', element: <AreasPage /> },
-    { path: 'tables', element: <TablesPage /> },
     { path: 'tax-fees', element: <TaxFeesPage /> },
     { path: 'payment-methods', element: <PaymentMethodsPage /> },
     { path: 'health', element: <HealthPage /> },
