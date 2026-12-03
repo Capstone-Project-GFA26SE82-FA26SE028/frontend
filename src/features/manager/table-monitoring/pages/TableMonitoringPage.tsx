@@ -62,7 +62,7 @@ export function TableMonitoringPage() {
       ) : (
         <>
           <p className="mb-4 text-sm text-slate-500">
-            Dữ liệu tự cập nhật mỗi 15 giây.
+            Dữ liệu tự cập nhật theo thời gian thực (dự phòng mỗi 60 giây).
           </p>
           <TableFilters
             search={search}

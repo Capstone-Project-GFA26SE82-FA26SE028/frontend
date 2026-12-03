@@ -8,7 +8,7 @@ export function useStock() {
     queryKey: ['manager-inventory', 'stock-overview'],
     queryFn: ({ signal }) =>
       getChoices('/ingredients', ingredientSchema, signal),
-    refetchInterval: 30000,
+    refetchInterval: 60000,
     refetchIntervalInBackground: false,
   })
 }
@@ -23,7 +23,7 @@ export function useStockMovements(ingredientId: string) {
         signal,
       ),
     enabled: Boolean(ingredientId),
-    refetchInterval: 30000,
+    refetchInterval: 60000,
     refetchIntervalInBackground: false,
   })
 }
@@ -34,7 +34,7 @@ export function useStockLots(ingredientId: string) {
     queryFn: ({ signal }) =>
       getChoices(`/ingredients/${ingredientId}/lots`, lotSchema, signal),
     enabled: Boolean(ingredientId),
-    refetchInterval: 30000,
+    refetchInterval: 60000,
     refetchIntervalInBackground: false,
   })
 }
