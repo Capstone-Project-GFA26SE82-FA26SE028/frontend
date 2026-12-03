@@ -97,6 +97,18 @@ export function LoyaltyPage() {
                   Thử lại
                 </button>
               </div>
+            ) : m.tiers.data?.length === 0 ? (
+              <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-mint/50 p-3.5">
+                <div>
+                  <p className="text-xs text-muted">Hạng hiện tại</p>
+                  <p className="mt-1 text-sm font-semibold">{m.member.loyaltyTierName || 'Chưa xếp hạng'}</p>
+                </div>
+                {m.member.loyaltyTierName && (
+                  <span className="shrink-0 text-sm font-medium text-brand">
+                    Ưu đãi {m.member.discountPercent}%
+                  </span>
+                )}
+              </div>
             ) : (
               <ul className="mt-5 space-y-3">
                 {[...(m.tiers.data || [])]
@@ -146,11 +158,6 @@ export function LoyaltyPage() {
                       </span>
                     </li>
                   ))}
-                {m.tiers.data?.length === 0 && (
-                  <li className="py-3 text-sm text-muted">
-                    Chưa có hạng thành viên.
-                  </li>
-                )}
               </ul>
             )}
           </section>
