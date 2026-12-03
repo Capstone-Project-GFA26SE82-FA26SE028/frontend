@@ -63,6 +63,6 @@ export function useTakeawayOrder(restaurantId: string, orderId: string, userId?:
     retry: false,
     refetchInterval: ({ state }) =>
       state.data?.paymentStatus === 'RefundPending' ||
-      ['PendingPayment', 'PendingConfirmation', 'Accepted', 'Cooking', 'ReadyForPickup'].includes(state.data?.status ?? '') ? 5000 : false,
+      ['PendingPayment', 'PendingConfirmation', 'Accepted', 'Cooking', 'ReadyForPickup'].includes(state.data?.status ?? '') ? 60000 : false,
   })
 }

@@ -14,7 +14,7 @@ export function useOrderTracking(enabled = true) {
       last.length === 20 ? lastPage + 1 : undefined,
     enabled: !!sessionId && enabled,
     retry: false,
-    refetchInterval: (current) => (current.state.error ? false : 15000),
+    refetchInterval: (current) => (current.state.error ? false : 60000),
     refetchOnWindowFocus: true,
   })
   const orders = [

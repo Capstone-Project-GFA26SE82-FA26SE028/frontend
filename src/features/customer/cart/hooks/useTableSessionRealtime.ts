@@ -6,7 +6,14 @@ import {
   LogLevel,
 } from '@microsoft/signalr'
 import { toast } from 'react-toastify'
-import type { CartRealtimeEvent, CustomerCart } from '../types/types'
+import type {
+  CartRealtimeEvent,
+  CustomerCart,
+  MenuRealtimeEvent,
+  TableSessionBillingRealtimeEvent,
+  TableSessionOrdersRealtimeEvent,
+  TableSessionServiceRequestRealtimeEvent,
+} from '../types/types'
 
 function buildHubUrl() {
   const apiUrl = import.meta.env.VITE_API_URL || '/api'
@@ -29,7 +36,14 @@ export function useTableSessionRealtime(sessionId?: string) {
       .build()
 
     const cartKey = ['customer-cart', sessionId]
+    const menuKey = ['customer-menu', sessionId]
+    const menuDetailKey = ['customer-menu-detail', sessionId]
     const ordersKey = ['customer-orders', sessionId]
+    const checkoutOrderPrefix = ['customer-checkout-order', sessionId]
+    const staffCallKey = ['customer', 'staff-call', sessionId]
+    const paymentRequestKey = ['customer-payment-request', sessionId]
+    const guestReceiptKey = ['customer', 'guest-receipt', sessionId]
+    const guestAccessKey = ['customer-guest-access', sessionId]
     const mutationKey = ['customer-cart-write', sessionId]
 
     async function joinGroup() {
@@ -82,10 +96,101 @@ export function useTableSessionRealtime(sessionId?: string) {
       }
     })
 
+    connection.on('OrdersUpdated', (payload: TableSessionOrdersRealtimeEvent) => {
+      if (disposed || !payload || payload.tableSessionId !== sessionId) return
+      void queryClient.invalidateQueries({ queryKey: ordersKey })
+      void queryClient.invalidateQueries({ queryKey: checkoutOrderPrefix })
+
+      if (payload.action === 'confirmed') {
+        toast.info('Đơn gọi món của bàn đã được xác nhận.', {
+          toastId: 'order-realtime-confirmed',
+        })
+      } else if (payload.action === 'served') {
+        toast.info('Món ăn của bàn đã được phục vụ.', {
+          toastId: 'order-realtime-served',
+        })
+      } else if (payload.action === 'cancellation_approved') {
+        toast.info('Yêu cầu hủy món đã được duyệt.', {
+          toastId: 'order-realtime-cancel-approved',
+        })
+      } else if (payload.action === 'cancellation_rejected') {
+        toast.info('Yêu cầu hủy món đã bị từ chối.', {
+          toastId: 'order-realtime-cancel-rejected',
+        })
+      }
+    })
+
+    connection.on(
+      'StaffCallUpdated',
+      (payload: TableSessionServiceRequestRealtimeEvent) => {
+        if (disposed || !payload || payload.tableSessionId !== sessionId) return
+        void queryClient.invalidateQueries({ queryKey: staffCallKey })
+
+        if (payload.action === 'acknowledged') {
+          toast.info('Nhân viên đã tiếp nhận yêu cầu gọi phục vụ.', {
+            toastId: 'staff-call-realtime-ack',
+          })
+        } else if (payload.action === 'completed') {
+          toast.info('Yêu cầu gọi phục vụ đã hoàn tất.', {
+            toastId: 'staff-call-realtime-done',
+          })
+        }
+      },
+    )
+
+    connection.on(
+      'PaymentRequestUpdated',
+      (payload: TableSessionServiceRequestRealtimeEvent) => {
+        if (disposed || !payload || payload.tableSessionId !== sessionId) return
+        void queryClient.invalidateQueries({ queryKey: paymentRequestKey })
+        void queryClient.invalidateQueries({ queryKey: guestReceiptKey })
+
+        if (payload.action === 'acknowledged') {
+          toast.info('Nhân viên đã tiếp nhận yêu cầu tính tiền.', {
+            toastId: 'payment-request-realtime-ack',
+          })
+        }
+      },
+    )
+
+    connection.on(
+      'BillingUpdated',
+      (payload: TableSessionBillingRealtimeEvent) => {
+        if (disposed || !payload || payload.tableSessionId !== sessionId) return
+        void queryClient.invalidateQueries({ queryKey: guestReceiptKey })
+        void queryClient.invalidateQueries({ queryKey: paymentRequestKey })
+        void queryClient.invalidateQueries({ queryKey: guestAccessKey })
+      },
+    )
+
+    connection.on('MenuUpdated', (payload: MenuRealtimeEvent) => {
+      if (disposed || !payload) return
+      void queryClient.invalidateQueries({ queryKey: menuKey })
+      void queryClient.invalidateQueries({ queryKey: menuDetailKey })
+      void queryClient.invalidateQueries({ queryKey: cartKey })
+
+      if (
+        payload.action === 'item_availability' ||
+        payload.action === 'option_availability'
+      ) {
+        toast.info('Thực đơn vừa cập nhật tình trạng phục vụ món.', {
+          toastId: 'customer-menu-availability',
+        })
+      }
+    })
+
     connection.onreconnected(async () => {
       if (disposed) return
       await joinGroup()
-      await queryClient.invalidateQueries({ queryKey: cartKey })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: cartKey }),
+        queryClient.invalidateQueries({ queryKey: menuKey }),
+        queryClient.invalidateQueries({ queryKey: menuDetailKey }),
+        queryClient.invalidateQueries({ queryKey: ordersKey }),
+        queryClient.invalidateQueries({ queryKey: staffCallKey }),
+        queryClient.invalidateQueries({ queryKey: paymentRequestKey }),
+        queryClient.invalidateQueries({ queryKey: guestReceiptKey }),
+      ])
     })
 
     void connection

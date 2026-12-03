@@ -1,5 +1,5 @@
 export const NOTIFICATION_PAGE_SIZE = 20
-export const NOTIFICATION_POLL_MS = 5000
+export const NOTIFICATION_POLL_MS = 60000
 export const notificationTypes = [
   { value: '', label: 'Tất cả loại' },
   { value: 'KitchenOrderAccepted', label: 'Món mới chuyển bếp' },

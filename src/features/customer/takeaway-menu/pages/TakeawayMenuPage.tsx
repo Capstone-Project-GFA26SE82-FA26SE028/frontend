@@ -9,6 +9,7 @@ import { TakeawayMenuFilters } from '../components/TakeawayMenuFilters'
 import { TakeawayDishList } from '../components/TakeawayDishList'
 import { TakeawayDishDetail } from '../components/TakeawayDishDetail'
 import { useTakeawayCart } from '../../takeaway-cart/hooks/useTakeawayCart'
+import { useRestaurantMenuRealtime } from '../../../notifications/utils/menuRealtimeSubscription'
 
 export function TakeawayMenuPage() {
   const { restaurantId = '' } = useParams()
@@ -27,6 +28,7 @@ export function TakeawayMenuPage() {
 }
 
 function TakeawayMenu({ restaurantId }: { restaurantId: string }) {
+  useRestaurantMenuRealtime(restaurantId)
   const m = useTakeawayMenu(restaurantId)
   const cart = useTakeawayCart(restaurantId, m.restaurant.isSuccess)
   const count =
