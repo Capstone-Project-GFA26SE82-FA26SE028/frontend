@@ -25,14 +25,14 @@ export function useKdsData(): KdsContextValue {
     ...kdsReadPolicy,
     queryKey: [...key, 'tasks'],
     queryFn: ({ signal }) => kdsApi.allTasks(signal),
-    refetchInterval: kdsPollInterval(5000),
+    refetchInterval: kdsPollInterval(60000),
   })
   const items = useQuery({
     ...kdsReadPolicy,
     queryKey: [...key, 'items'],
     queryFn: ({ signal }) => kdsApi.items(signal),
     staleTime: 30000,
-    refetchInterval: kdsPollInterval(30000),
+    refetchInterval: kdsPollInterval(60000),
   })
   const stationId = stations.data?.some(
     (s) => s.kitchenStationId === selectedStation,
@@ -44,14 +44,14 @@ export function useKdsData(): KdsContextValue {
     queryKey: [...key, 'summary', stationId],
     queryFn: ({ signal }) => kdsApi.summary(stationId, signal),
     enabled: !!stationId,
-    refetchInterval: kdsPollInterval(5000),
+    refetchInterval: kdsPollInterval(60000),
   })
   const batches = useQuery({
     ...kdsReadPolicy,
     queryKey: [...key, 'batches', stationId],
     queryFn: ({ signal }) => kdsApi.batches(stationId, signal),
     enabled: !!stationId,
-    refetchInterval: kdsPollInterval(5000),
+    refetchInterval: kdsPollInterval(60000),
   })
   const area =
     stations.data?.find((s) => s.kitchenStationId === stationId)

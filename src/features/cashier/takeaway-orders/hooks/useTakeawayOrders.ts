@@ -23,7 +23,7 @@ export function useTakeawayOrders(restaurantId: string, userId: string, status: 
     },
     enabled: !!restaurantId,
     retry: false,
-    refetchInterval: 5000,
+    refetchInterval: 60000,
   })
   const accept = useMutation({
     mutationFn: (order: CashierTakeawayOrder) => acceptTakeawayOrder(restaurantId, order),

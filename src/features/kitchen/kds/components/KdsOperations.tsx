@@ -58,7 +58,7 @@ export function KdsOperations({
     queryKey: ['kitchen-live', 'detail', stationId, selectedTaskId],
     queryFn: ({ signal }) => kdsApi.task(selectedTaskId, signal),
     enabled: !!selectedTask,
-    refetchInterval: kdsPollInterval(5000),
+    refetchInterval: kdsPollInterval(60000),
   })
   const task = selectedTask ? detail.data || selectedTask : undefined
 
@@ -81,7 +81,7 @@ export function KdsOperations({
     queryKey: ['kitchen-live', 'ingredients'],
     queryFn: ({ signal }) => kdsApi.ingredients(signal),
     staleTime: 20000,
-    refetchInterval: kdsPollInterval(20000),
+    refetchInterval: kdsPollInterval(60000),
   })
   const allIngredients = ingredientsQuery.data || []
   const zeroStockIngredients = allIngredients.filter((i) => i.stockQuantity <= 0)
