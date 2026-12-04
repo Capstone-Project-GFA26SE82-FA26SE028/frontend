@@ -7,6 +7,7 @@ export function TakeawayDishOptionsForm({
   disabled,
   pending,
   onAdd,
+  onRequireLogin,
   initial,
   submitLabel = 'Thêm vào giỏ mang đi',
 }: {
@@ -14,6 +15,7 @@ export function TakeawayDishOptionsForm({
   disabled: boolean
   pending: boolean
   onAdd: (line: TakeawaySelection) => Promise<void>
+  onRequireLogin?: () => void
   initial?: TakeawaySelection
   submitLabel?: string
 }) {
@@ -30,6 +32,10 @@ export function TakeawayDishOptionsForm({
       onSubmit={async (event) => {
         event.preventDefault()
         setError('')
+        if (onRequireLogin) {
+          onRequireLogin()
+          return
+        }
         if (disabled || pending) return
         if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000)
           return setError('Số lượng phải từ 1 đến 1000.')
@@ -198,7 +204,11 @@ export function TakeawayDishOptionsForm({
           </div>
         </div>
         <button type="submit" className="btn-primary min-h-12 w-full">
-          {pending ? 'Đang lưu…' : submitLabel}
+          {pending
+            ? 'Đang lưu…'
+            : onRequireLogin
+              ? 'Đăng nhập để thêm vào giỏ'
+              : submitLabel}
         </button>
       </fieldset>
       {error && (
