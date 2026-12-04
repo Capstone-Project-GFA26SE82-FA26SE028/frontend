@@ -203,6 +203,16 @@ export function HomeHeader() {
                         Đơn của tôi
                       </Link>
                     )}
+                    {user.roleId === 'customer' && (
+                      <Link
+                        to="/my-reservations"
+                        onClick={() => setOpen(false)}
+                        className="flex min-h-9 items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-slate-600 hover:bg-emerald-50 hover:text-emerald-800"
+                      >
+                        <Icon name="calendar" size={16} />
+                        Đặt bàn của tôi
+                      </Link>
+                    )}
                     <LogoutButton compact />
                   </div>
                 </div>

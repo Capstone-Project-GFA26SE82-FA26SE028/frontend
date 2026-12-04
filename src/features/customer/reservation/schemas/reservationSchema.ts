@@ -1,5 +1,11 @@
 import { z } from 'zod'
 
+const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000
+
+export function todayVietnamDate(nowMs = Date.now()) {
+  return new Date(nowMs + VIETNAM_OFFSET_MS).toISOString().slice(0, 10)
+}
+
 export const reservationSchema = z
   .object({
     restaurantId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'Vui lòng chọn nhà hàng.'),
@@ -36,19 +42,22 @@ export const reservationSchema = z
       !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.time)
     )
       return
+    const now = Date.now()
+    if (values.date !== todayVietnamDate(now)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['date'],
+        message: 'Chỉ nhận đặt bàn trong ngày hôm nay (theo giờ Việt Nam).',
+      })
+      return
+    }
     const distance =
-      new Date(`${values.date}T${values.time}:00+07:00`).getTime() - Date.now()
+      new Date(`${values.date}T${values.time}:00+07:00`).getTime() - now
     if (!Number.isFinite(distance) || distance < 30 * 60 * 1000) {
       context.addIssue({
         code: 'custom',
         path: ['time'],
         message: 'Vui lòng đặt trước ít nhất 30 phút.',
-      })
-    } else if (distance > 30 * 24 * 60 * 60 * 1000) {
-      context.addIssue({
-        code: 'custom',
-        path: ['date'],
-        message: 'Chỉ nhận đặt bàn trước tối đa 30 ngày.',
       })
     }
   })

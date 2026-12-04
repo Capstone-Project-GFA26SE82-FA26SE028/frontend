@@ -1,11 +1,14 @@
+import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   reservationSchema,
+  todayVietnamDate,
   type ReservationFormValues,
 } from '../schemas/reservationSchema'
+import { useAppSelector } from '../../../../app/hooks'
 import { Icon } from '../../../../components/Icon/Icon'
-import { useSearchParams } from 'react-router-dom'
 import { useReservation } from '../hooks/useReservation'
 import { reservationError, type CreatedReservation } from '../api/reservationApi'
 import { restaurantError } from '../../restaurants/api/restaurantApi'
@@ -17,18 +20,22 @@ type ReservationFormProps = {
 export function ReservationForm({ onSuccess }: ReservationFormProps) {
   const [params] = useSearchParams()
   const model = useReservation()
+  const sessionUser = useAppSelector((state) => state.auth.session?.user)
   const linkedRestaurant = params.get('restaurantId') || ''
+  const today = todayVietnamDate()
   const {
     register,
     handleSubmit,
     control,
+    getValues,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ReservationFormValues>({
     resolver: zodResolver(reservationSchema),
     defaultValues: {
-      name: '',
+      name: sessionUser?.fullName?.trim() || '',
       phone: '',
-      date: '',
+      date: today,
       time: '',
       guests: 1,
       restaurantId: linkedRestaurant,
@@ -38,6 +45,17 @@ export function ReservationForm({ onSuccess }: ReservationFormProps) {
   })
   const restaurantId = useWatch({ control, name: 'restaurantId' })
 
+  useEffect(() => {
+    const profile = model.profile.data
+    if (!profile) return
+    if (!getValues('name').trim() && profile.fullName?.trim()) {
+      setValue('name', profile.fullName.trim(), { shouldDirty: false })
+    }
+    if (!getValues('phone').trim() && profile.phoneNumber?.trim()) {
+      setValue('phone', profile.phoneNumber.trim(), { shouldDirty: false })
+    }
+  }, [model.profile.data, getValues, setValue])
+
   return (
     <form noValidate onSubmit={handleSubmit(async (values) => {
       try {
@@ -45,11 +63,20 @@ export function ReservationForm({ onSuccess }: ReservationFormProps) {
         onSuccess(result)
       } catch { /* Mutation error remains visible below. */ }
     })}>
-      <h1 className="text-2xl font-semibold tracking-tight text-brand-dark sm:text-3xl">
-        Đặt bàn
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight text-brand-dark sm:text-3xl">
+          Đặt bàn
+        </h1>
+        <Link
+          to="/my-reservations"
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-brand transition-colors hover:bg-emerald-100"
+        >
+          <Icon name="calendar" size={14} />
+          Đặt bàn của tôi
+        </Link>
+      </div>
       <p className="mt-2 text-xs leading-5 text-amber-700">
-        Gửi yêu cầu để nhà hàng kiểm tra bàn trống và liên hệ xác nhận. Giờ đến tính theo giờ Việt Nam (UTC+7).
+        Chỉ nhận đặt bàn trong ngày hôm nay và trước giờ đến ít nhất 30 phút (giờ Việt Nam UTC+7). Nhà hàng sẽ kiểm tra bàn trống và liên hệ xác nhận.
       </p>
       <div className="mt-6 space-y-5 lg:space-y-4">
         <div className="text-sm font-semibold">
@@ -118,10 +145,12 @@ export function ReservationForm({ onSuccess }: ReservationFormProps) {
         </div>
         <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 lg:grid-cols-2">
           <div className="text-sm font-semibold">
-            <label htmlFor="reservation-date">Ngày đến</label>
+            <label htmlFor="reservation-date">Ngày đến (Hôm nay)</label>
             <input
               id="reservation-date"
               required
+              min={today}
+              max={today}
               {...register('date')}
               aria-invalid={!!errors.date}
               aria-describedby={

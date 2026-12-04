@@ -17,13 +17,15 @@ test('request uses the gateway contract with seconds and Vietnam offset', () => 
   })
 })
 
-test('reservation accepts no area and still requires a restaurant and future Vietnam time', () => {
+test('reservation accepts no area and still requires a restaurant, same Vietnam day, and 30m lead time', () => {
   const originalNow = Date.now
   Date.now = () => Date.parse('2099-01-02T17:00:00+07:00')
   try {
     assert.equal(reservationSchema.safeParse(values).success, true)
     assert.equal(reservationSchema.safeParse({ ...values, restaurantId: '' }).success, false)
     assert.equal(reservationSchema.safeParse({ ...values, time: '17:10' }).success, false)
+    assert.equal(reservationSchema.safeParse({ ...values, date: '2099-01-03' }).success, false)
+    assert.equal(reservationSchema.safeParse({ ...values, date: '2099-01-01' }).success, false)
     assert.equal(reservationSchema.safeParse({ ...values, date: '2099-02-30' }).success, false)
   } finally {
     Date.now = originalNow

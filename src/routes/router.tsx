@@ -8,6 +8,7 @@ import { ProtectedRoute } from './ProtectedRoute'
 import { RoleRoute } from './RoleRoute'
 import { GuestReceiptPage } from '../features/customer/billing-feedback/pages/GuestReceiptPage'
 import { ReservationPage } from '../features/customer/reservation/pages/ReservationPage'
+import { MyReservationsPage } from '../features/customer/reservation/pages/MyReservationsPage'
 import { OrderTrackingPage } from '../features/customer/order-tracking/pages/OrderTrackingPage'
 import { CheckoutPage } from '../features/customer/checkout/pages/CheckoutPage'
 import { CartPage } from '../features/customer/cart/pages/CartPage'
@@ -55,11 +56,9 @@ export const router = createBrowserRouter([
         element: <RoleRoute roles={['customer']} />,
         children: [
           { path: '/profile', element: <CustomerProfilePage /> },
+          { path: '/reservation', element: <ReservationPage /> },
+          { path: '/my-reservations', element: <MyReservationsPage /> },
           { path: '/takeaway-orders', element: <TakeawayOrdersPage /> },
-          {
-            path: '/restaurants/:restaurantId/menu',
-            element: <TakeawayMenuPage />,
-          },
           {
             path: '/restaurants/:restaurantId/cart',
             element: <TakeawayCartPage />,
@@ -91,6 +90,10 @@ export const router = createBrowserRouter([
       { path: '/register/restaurant', element: <RestaurantRegisterPage /> },
       { path: '/', element: <HomePage /> },
       { path: '/restaurants', element: <RestaurantsPage /> },
+      {
+        path: '/restaurants/:restaurantId/menu',
+        element: <TakeawayMenuPage />,
+      },
       { path: '/payment/success', element: <TakeawayPaymentReturnPage /> },
       { path: '/payment/cancel', element: <TakeawayPaymentReturnPage /> },
       {
@@ -116,7 +119,6 @@ export const router = createBrowserRouter([
         ],
       },
       { path: '/table-receipt/:sessionId', element: <GuestReceiptPage /> },
-      { path: '/reservation', element: <ReservationPage /> },
     ],
   },
   { path: '*', element: <NotFoundPage /> },
