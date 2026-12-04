@@ -55,6 +55,12 @@ export function CashierLayout() {
           Đơn online
         </NavLink>
         <NavLink
+          to="/cashier/reservations"
+          className="rounded-lg px-3 py-2 text-sm font-semibold aria-[current=page]:bg-emerald-50 aria-[current=page]:text-emerald-800"
+        >
+          Đặt bàn
+        </NavLink>
+        <NavLink
           to="/cashier/cash-movements"
           className="rounded-lg px-3 py-2 text-sm font-semibold aria-[current=page]:bg-emerald-50 aria-[current=page]:text-emerald-800"
         >

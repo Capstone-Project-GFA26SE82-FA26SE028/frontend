@@ -19,6 +19,7 @@ type RestaurantStaffRealtimeEvent = {
   tableSessionId?: string | null
   tableId?: string | null
   orderId?: string | null
+  reservationId?: string | null
   billId?: string | null
   paymentId?: string | null
 }
@@ -273,6 +274,39 @@ export function useKitchenRealtime() {
         if (payload.scope === 'tax-fees') {
           void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
           void queryClient.invalidateQueries({ queryKey: ['cashier'] })
+        }
+      })
+
+      connection.on('WaiterUpdated', (payload: RestaurantStaffRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase() ||
+          payload.scope !== 'reservations'
+        ) {
+          return
+        }
+        void queryClient.invalidateQueries({
+          queryKey: ['cashier', 'reservations', restaurantId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['cashier', 'reservation-availability', restaurantId],
+        })
+
+        const message =
+          payload.action === 'created'
+            ? 'Có yêu cầu đặt bàn mới từ khách hàng.'
+            : payload.action === 'cancelled'
+              ? 'Một lịch đặt bàn vừa được hủy.'
+              : payload.action === 'expired'
+                ? 'Có yêu cầu đặt bàn đã quá hạn duyệt.'
+                : payload.action === 'no_show'
+                  ? 'Có đặt bàn quá giờ giữ chỗ (Không đến).'
+                  : null
+        if (message) {
+          toast.info(message, {
+            toastId: `staff-reservation-${payload.reservationId ?? 'list'}-${payload.action}`,
+          })
         }
       })
     }
