@@ -8,11 +8,13 @@ import type {
   MenuRealtimeEvent,
   NotificationRealtimeEvent,
   PlatformRealtimeEvent,
+  ReservationRealtimeEvent,
   TakeawayOrderRealtimeEvent,
 } from '../types/notification'
 import {
   attachNotificationMenuConnection,
   detachNotificationMenuConnection,
+  handleMenuUpdatedEvent,
 } from '../utils/menuRealtimeSubscription'
 
 function buildNotificationHubUrl() {
@@ -91,24 +93,44 @@ export function useNotificationRealtime() {
     })
 
     connection.on('MenuUpdated', (payload: MenuRealtimeEvent) => {
-      if (disposed || !payload?.restaurantId) return
-      const normalized = payload.restaurantId.toLowerCase()
-      void queryClient.invalidateQueries({
-        predicate: (query) =>
-          (query.queryKey[0] === 'takeaway-menu' &&
-            String(query.queryKey[2] ?? '').toLowerCase() === normalized) ||
-          (query.queryKey[0] === 'takeaway-cart-edit-menu' &&
-            String(query.queryKey[1] ?? '').toLowerCase() === normalized) ||
-          (query.queryKey[0] === 'takeaway-cart' &&
-            String(query.queryKey[2] ?? '').toLowerCase() === normalized),
-      })
+      if (disposed) return
+      handleMenuUpdatedEvent(queryClient, payload)
+    })
 
+    connection.on('ReservationUpdated', (payload: ReservationRealtimeEvent) => {
       if (
-        payload.action === 'item_availability' ||
-        payload.action === 'option_availability'
+        disposed ||
+        !payload ||
+        payload.customerUserId?.toLowerCase() !== userId.toLowerCase()
       ) {
-        toast.info('Thực đơn vừa cập nhật tình trạng phục vụ món.', {
-          toastId: 'takeaway-menu-availability',
+        return
+      }
+      void queryClient.invalidateQueries({ queryKey: ['my-reservations', userId] })
+
+      const place = payload.restaurantName ? ` tại ${payload.restaurantName}` : ''
+      const tables =
+        payload.assignedTableCodes && payload.assignedTableCodes.length > 0
+          ? ` (Bàn ${payload.assignedTableCodes.join(', ')})`
+          : ''
+      const message =
+        payload.action === 'confirmed'
+          ? `Nhà hàng đã xác nhận đặt bàn${place}${tables}.`
+          : payload.action === 'rejected'
+            ? `Yêu cầu đặt bàn${place} đã bị từ chối.`
+            : payload.action === 'updated'
+              ? `Lịch đặt bàn${place} vừa được nhà hàng cập nhật${tables}.`
+              : payload.action === 'cancelled'
+                ? `Đặt bàn${place} đã được hủy.`
+                : payload.action === 'checked_in'
+                  ? `Bạn đã nhận bàn${place}${tables}.`
+                  : payload.action === 'expired'
+                    ? `Yêu cầu đặt bàn${place} đã hết hạn duyệt.`
+                    : payload.action === 'no_show'
+                      ? `Đặt bàn${place} đã chuyển sang không đến do quá giờ giữ bàn.`
+                      : null
+      if (message) {
+        toast.info(message, {
+          toastId: `reservation-${payload.reservationId}-${payload.action}`,
         })
       }
     })
@@ -163,6 +185,7 @@ export function useNotificationRealtime() {
       attachNotificationMenuConnection(connection)
       void queryClient.invalidateQueries({ queryKey: key })
       invalidateTakeawayQueries(queryClient, userId)
+      void queryClient.invalidateQueries({ queryKey: ['my-reservations', userId] })
       void queryClient.invalidateQueries({ queryKey: ['takeaway-menu', userId] })
       void queryClient.invalidateQueries({ queryKey: ['takeaway-cart-edit-menu'] })
       void queryClient.invalidateQueries({ queryKey: ['takeaway-cart', userId] })

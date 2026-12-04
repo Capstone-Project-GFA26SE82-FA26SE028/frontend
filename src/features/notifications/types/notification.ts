@@ -45,3 +45,14 @@ export type PlatformRealtimeEvent = {
   restaurantId?: string | null
   transferId?: string | null
 }
+
+export type ReservationRealtimeEvent = {
+  customerUserId: string
+  restaurantId: string
+  reservationId: string
+  restaurantName?: string | null
+  action: string
+  status?: string | null
+  assignedAreaName?: string | null
+  assignedTableCodes?: string[]
+}
