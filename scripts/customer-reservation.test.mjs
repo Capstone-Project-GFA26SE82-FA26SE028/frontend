@@ -2,6 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reservationRequest } from '../src/features/customer/reservation/utils/reservationRequest.ts'
 import { reservationSchema } from '../src/features/customer/reservation/schemas/reservationSchema.ts'
+import {
+  canCustomerCancelReservation,
+  getTodayOpeningWindow,
+  isTimeWithinOpeningWindow,
+} from '../src/features/customer/reservation/utils/reservationDisplay.ts'
 
 const values = {
   restaurantId: '20000000-0000-0000-0000-000000000001',
@@ -30,4 +35,40 @@ test('reservation accepts no area and still requires a restaurant, same Vietnam 
   } finally {
     Date.now = originalNow
   }
+})
+
+test('opening hours window computes latest arrival 120m before closing and enforces cancel deadline', () => {
+  const now = Date.parse('2026-12-04T19:00:00+07:00') // Friday (dayOfWeek = 5)
+  const window = getTodayOpeningWindow(
+    [{ dayOfWeek: 5, openAt: '08:00:00', closeAt: '22:30:00' }],
+    now,
+  )
+  assert.ok(window)
+  assert.equal(window.openLabel, '08:00')
+  assert.equal(window.closeLabel, '22:30')
+  assert.equal(window.latestStartLabel, '20:30')
+  assert.equal(isTimeWithinOpeningWindow('20:30', window), true)
+  assert.equal(isTimeWithinOpeningWindow('21:00', window), false)
+
+  assert.equal(
+    canCustomerCancelReservation(
+      { status: 'Pending', startAt: '2026-12-04T20:00:00+07:00' },
+      now,
+    ),
+    true,
+  )
+  assert.equal(
+    canCustomerCancelReservation(
+      { status: 'Confirmed', startAt: '2026-12-04T19:20:00+07:00' },
+      now,
+    ),
+    false,
+  )
+  assert.equal(
+    canCustomerCancelReservation(
+      { status: 'CheckedIn', startAt: '2026-12-04T21:00:00+07:00' },
+      now,
+    ),
+    false,
+  )
 })

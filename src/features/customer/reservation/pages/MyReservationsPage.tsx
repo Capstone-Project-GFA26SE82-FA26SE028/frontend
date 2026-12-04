@@ -1,18 +1,30 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../../../../components/Badge/Badge'
 import { HomeHeader } from '../../../../components/HomeHeader/HomeHeader'
 import { Icon } from '../../../../components/Icon/Icon'
-import { reservationError } from '../api/reservationApi'
+import { Modal } from '../../../../components/Modal/Modal'
+import { reservationError, type CreatedReservation } from '../api/reservationApi'
 import { useMyReservations } from '../hooks/useMyReservations'
 import {
+  canCustomerCancelReservation,
   formatReservationWindow,
   formatVietnamTime,
   reservationStatuses,
 } from '../utils/reservationDisplay'
 
 export function MyReservationsPage() {
-  const { reservations, page, setPage, status, changeStatus, hasNextPage } =
-    useMyReservations()
+  const {
+    reservations,
+    cancellation,
+    page,
+    setPage,
+    status,
+    changeStatus,
+    hasNextPage,
+  } = useMyReservations()
+  const [selected, setSelected] = useState<CreatedReservation | null>(null)
+  const [cancelNotice, setCancelNotice] = useState('')
 
   return (
     <div lang="vi" className="min-h-dvh bg-[#faf9f6] text-[#173e32]">
@@ -61,6 +73,12 @@ export function MyReservationsPage() {
           ))}
         </div>
 
+        {cancelNotice && (
+          <p role="status" className="text-sm font-medium text-brand">
+            {cancelNotice}
+          </p>
+        )}
+
         {reservations.isPending ? (
           <p role="status">Đang tải danh sách đặt bàn…</p>
         ) : reservations.isError ? (
@@ -96,6 +114,8 @@ export function MyReservationsPage() {
           <ul className="space-y-3">
             {reservations.data.items.map((item) => {
               const badge = reservationStatuses[item.status]
+              const canCancel = canCustomerCancelReservation(item)
+              const tableCodes = item.assignedTableCodes ?? []
               return (
                 <li key={item.reservationId}>
                   <article className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
@@ -142,18 +162,34 @@ export function MyReservationsPage() {
                       )}
                     </dl>
 
-                    {(item.assignedAreaName || (item.assignedTableCodes?.length ?? 0) > 0) && (
+                    {(item.assignedAreaName || tableCodes.length > 0) && (
                       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50/70 px-3 py-2 text-xs font-medium text-emerald-900">
                         <Icon name="table" size={15} className="text-brand" />
                         {item.assignedAreaName && (
                           <span>Khu vực: {item.assignedAreaName}</span>
                         )}
-                        {(item.assignedTableCodes?.length ?? 0) > 0 && (
+                        {tableCodes.length > 0 && (
                           <span>
                             {item.assignedAreaName ? '· ' : ''}Bàn:{' '}
-                            {item.assignedTableCodes?.join(', ')}
+                            {tableCodes.join(', ')}
                           </span>
                         )}
+                      </div>
+                    )}
+
+                    {canCancel && (
+                      <div className="mt-3 flex justify-end border-t border-stone-100 pt-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            cancellation.reset()
+                            setCancelNotice('')
+                            setSelected(item)
+                          }}
+                          className="inline-flex min-h-10 items-center rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                        >
+                          Hủy đặt bàn
+                        </button>
                       </div>
                     )}
                   </article>
@@ -188,6 +224,59 @@ export function MyReservationsPage() {
           </nav>
         )}
       </main>
+
+      {selected && (
+        <Modal
+          title="Hủy đặt bàn?"
+          onClose={() => {
+            if (!cancellation.isPending) setSelected(null)
+          }}
+        >
+          <div className="space-y-4 p-5">
+            <p className="text-sm text-muted">
+              Bạn có chắc muốn hủy yêu cầu đặt bàn tại{' '}
+              <strong className="text-ink">
+                {selected.restaurantName || 'nhà hàng'}
+              </strong>{' '}
+              lúc{' '}
+              <strong className="text-ink">
+                {formatReservationWindow(selected.startAt, selected.endAt)}
+              </strong>
+              ?
+            </p>
+            {cancellation.isError && (
+              <p role="alert" className="text-sm text-rose-700">
+                {reservationError(cancellation.error)}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={cancellation.isPending}
+                onClick={() => setSelected(null)}
+              >
+                Giữ đặt bàn
+              </button>
+              <button
+                type="button"
+                disabled={cancellation.isPending}
+                onClick={() =>
+                  cancellation.mutate(selected.reservationId, {
+                    onSuccess: () => {
+                      setCancelNotice('Đã hủy yêu cầu đặt bàn.')
+                      setSelected(null)
+                    },
+                  })
+                }
+                className="rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+              >
+                {cancellation.isPending ? 'Đang hủy…' : 'Xác nhận hủy'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

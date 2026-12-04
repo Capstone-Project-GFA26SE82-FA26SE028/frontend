@@ -57,6 +57,17 @@ export async function getMyReservations(
   return data.result
 }
 
+export async function cancelMyReservation(reservationId: string) {
+  const { data } = await axiosClient.post<{
+    isSuccess: boolean
+    message?: string
+    result?: CreatedReservation
+  }>(`/customers/me/reservations/${reservationId}/cancel`)
+  if (!data.isSuccess || !data.result)
+    throw new Error(data.message || 'Không thể hủy yêu cầu đặt bàn.')
+  return data.result
+}
+
 export function reservationError(error: unknown) {
   if (axios.isAxiosError(error)) {
     const message = error.response?.data?.message

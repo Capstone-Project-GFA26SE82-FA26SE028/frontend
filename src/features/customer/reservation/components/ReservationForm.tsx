@@ -12,6 +12,10 @@ import { Icon } from '../../../../components/Icon/Icon'
 import { useReservation } from '../hooks/useReservation'
 import { reservationError, type CreatedReservation } from '../api/reservationApi'
 import { restaurantError } from '../../restaurants/api/restaurantApi'
+import {
+  getTodayOpeningWindow,
+  isTimeWithinOpeningWindow,
+} from '../utils/reservationDisplay'
 
 type ReservationFormProps = {
   onSuccess: (reservation: CreatedReservation) => void
@@ -29,6 +33,7 @@ export function ReservationForm({ onSuccess }: ReservationFormProps) {
     control,
     getValues,
     setValue,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<ReservationFormValues>({
     resolver: zodResolver(reservationSchema),
@@ -44,6 +49,13 @@ export function ReservationForm({ onSuccess }: ReservationFormProps) {
     reValidateMode: 'onChange',
   })
   const restaurantId = useWatch({ control, name: 'restaurantId' })
+  const selectedRestaurant = model.restaurants.data?.items.find(
+    (restaurant) => restaurant.restaurantId === restaurantId,
+  )
+  const hasOpeningSchedule = Array.isArray(selectedRestaurant?.openingHours)
+  const openingWindow = hasOpeningSchedule
+    ? getTodayOpeningWindow(selectedRestaurant?.openingHours)
+    : null
 
   useEffect(() => {
     const profile = model.profile.data
@@ -58,6 +70,22 @@ export function ReservationForm({ onSuccess }: ReservationFormProps) {
 
   return (
     <form noValidate onSubmit={handleSubmit(async (values) => {
+      if (hasOpeningSchedule) {
+        if (!openingWindow || !openingWindow.isBookable) {
+          setError('time', {
+            type: 'manual',
+            message: 'Hôm nay nhà hàng không có khung giờ mở cửa nhận đặt bàn.',
+          })
+          return
+        }
+        if (!isTimeWithinOpeningWindow(values.time, openingWindow)) {
+          setError('time', {
+            type: 'manual',
+            message: `Với lượt giữ bàn 120 phút trước giờ đóng cửa ${openingWindow.closeLabel}, vui lòng chọn giờ đến từ ${openingWindow.openLabel} đến ${openingWindow.latestStartLabel}.`,
+          })
+          return
+        }
+      }
       try {
         const result = await model.create.mutateAsync(values)
         onSuccess(result)
@@ -91,6 +119,23 @@ export function ReservationForm({ onSuccess }: ReservationFormProps) {
           {model.restaurants.isPending && <p role="status">Đang tải nhà hàng…</p>}
           {model.restaurants.error && <p role="alert" className="text-red-700">{restaurantError(model.restaurants.error)} <button type="button" onClick={() => void model.restaurants.refetch()}>Thử lại</button></p>}
         </div>
+        {hasOpeningSchedule && (
+          <div
+            className={
+              openingWindow?.isBookable
+                ? 'rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs leading-5 text-emerald-900'
+                : 'rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900'
+            }
+          >
+            {openingWindow?.isBookable ? (
+              <>
+                Giờ mở cửa hôm nay: <strong>{openingWindow.openLabel} – {openingWindow.closeLabel}</strong> · Nhận đặt bàn đến <strong>{openingWindow.latestStartLabel}</strong> (lượt giữ bàn 120 phút).
+              </>
+            ) : (
+              'Hôm nay nhà hàng chưa mở cửa nhận đặt bàn trực tuyến.'
+            )}
+          </div>
+        )}
         <p className="text-sm text-muted">Nhà hàng sẽ sắp xếp khu vực và bàn phù hợp khi xác nhận yêu cầu.</p>
         <div className="text-sm font-semibold">
           <label htmlFor="reservation-name">Họ tên</label>

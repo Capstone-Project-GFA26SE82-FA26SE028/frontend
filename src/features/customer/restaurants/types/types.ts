@@ -1,9 +1,17 @@
+export type RestaurantOpeningHour = {
+  dayOfWeek: number
+  openAt: string
+  closeAt: string
+}
+
 export type OnlineRestaurant = {
   restaurantId: string
   restaurantName: string
   address: string
   hotline: string
   logoUrl: string | null
+  timeZone?: string
+  openingHours?: RestaurantOpeningHour[]
 }
 
 export type RestaurantPage = {
