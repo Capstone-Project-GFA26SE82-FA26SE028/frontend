@@ -72,6 +72,12 @@ export function CashierLayout() {
         >
           Báo cáo ca
         </NavLink>
+        <NavLink
+          to="/cashier/loyalty"
+          className="rounded-lg px-3 py-2 text-sm font-semibold aria-[current=page]:bg-emerald-50 aria-[current=page]:text-emerald-800"
+        >
+          Thành viên &amp; điểm
+        </NavLink>
         <CashierToolbar />
       </nav>
       <main className="flex min-h-0 flex-1 items-center-safe justify-center p-3 sm:p-4 lg:overflow-y-auto lg:overscroll-contain">

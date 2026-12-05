@@ -5,6 +5,7 @@ import { ShiftReportsPage } from '../features/cashier/shift-reports/pages/ShiftR
 import { TableBillingPage } from '../features/cashier/table-billing/pages/TableBillingPage'
 import { TakeawayOrdersPage } from '../features/cashier/takeaway-orders/pages/TakeawayOrdersPage'
 import { CashierReservationsPage } from '../features/cashier/reservations/pages/CashierReservationsPage'
+import { CashierLoyaltyPage } from '../features/cashier/loyalty/pages/CashierLoyaltyPage'
 
 export const cashierRoute = {
   path: '/cashier',
@@ -16,5 +17,6 @@ export const cashierRoute = {
     { path: 'reservations', element: <CashierReservationsPage /> },
     { path: 'cash-movements', element: <CashMovementsPage /> },
     { path: 'shift-reports', element: <ShiftReportsPage /> },
+    { path: 'loyalty', element: <CashierLoyaltyPage /> },
   ],
 }
