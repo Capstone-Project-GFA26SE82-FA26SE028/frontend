@@ -6,6 +6,7 @@ export const movementSchema = z.object({
   movementType: z.string(),
   quantityChange: z.number(),
   performedByRef: z.string().nullable(),
+  performedByName: z.string().nullable().optional(),
   reason: z.string().nullable(),
   createdAt: z.string(),
 })

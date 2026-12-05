@@ -229,7 +229,9 @@ export function StockHistoryPage() {
                             movement.movementType,
                             movement.quantityChange,
                             ingredient.baseUnit,
-                            movement.performedByRef || '',
+                            movement.performedByName?.trim() ||
+                              movement.performedByRef ||
+                              '',
                             movement.reason || '',
                           ]),
                         )
