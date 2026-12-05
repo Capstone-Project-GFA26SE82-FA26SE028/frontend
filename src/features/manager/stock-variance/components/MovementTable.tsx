@@ -23,28 +23,43 @@ export function MovementTable({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {movements.map((movement) => (
-            <tr key={movement.stockMovementId}>
-              <td className="whitespace-nowrap">
-                {dateLabel(movement.createdAt)}
-              </td>
-              <td>
-                <Badge tone={movement.quantityChange >= 0 ? 'green' : 'amber'}>
-                  {movement.movementType}
-                </Badge>
-              </td>
-              <td className="whitespace-nowrap font-semibold">
-                {movement.quantityChange > 0 ? '+' : ''}
-                {movement.quantityChange.toLocaleString('en-GB')} {unit}
-              </td>
-              <td className="max-w-48 break-all text-xs text-slate-500">
-                {movement.performedByRef || 'Chưa ghi nhận'}
-              </td>
-              <td className="min-w-44 text-slate-500">
-                {movement.reason || '—'}
-              </td>
-            </tr>
-          ))}
+          {movements.map((movement) => {
+            const performedByName = movement.performedByName?.trim()
+            const performer =
+              performedByName ||
+              movement.performedByRef?.trim() ||
+              'Chưa ghi nhận'
+            return (
+              <tr key={movement.stockMovementId}>
+                <td className="whitespace-nowrap">
+                  {dateLabel(movement.createdAt)}
+                </td>
+                <td>
+                  <Badge
+                    tone={movement.quantityChange >= 0 ? 'green' : 'amber'}
+                  >
+                    {movement.movementType}
+                  </Badge>
+                </td>
+                <td className="whitespace-nowrap font-semibold">
+                  {movement.quantityChange > 0 ? '+' : ''}
+                  {movement.quantityChange.toLocaleString('en-GB')} {unit}
+                </td>
+                <td
+                  className={
+                    performedByName
+                      ? 'max-w-48 text-slate-700'
+                      : 'max-w-48 break-all text-xs text-slate-500'
+                  }
+                >
+                  {performer}
+                </td>
+                <td className="min-w-44 text-slate-500">
+                  {movement.reason || '—'}
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>
