@@ -13,7 +13,7 @@ export function useTakeawayRefund(restaurantId: string, order: CashierTakeawayOr
     queryFn: ({ signal }) => getTakeawayRefundAccount(restaurantId, order.orderId, signal),
     enabled: !!restaurantId && !!userId && order.paymentStatus === 'RefundPending',
     retry: false,
-    refetchInterval: (query) => query.state.data?.submitted ? false : 5000,
+    refetchInterval: (query) => query.state.data?.submitted ? false : 60000,
   })
 
   const verify = useMutation({

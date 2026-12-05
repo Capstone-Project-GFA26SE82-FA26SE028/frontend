@@ -4,11 +4,20 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { store } from './store'
 import { queryClient } from './queryClient'
 import { ToastContainer } from 'react-toastify'
+import { useNotificationRealtime } from '../features/notifications/hooks/useNotificationRealtime'
+import { useKitchenRealtime } from '../features/kitchen/kds/hooks/useKitchenRealtime'
+
+function NotificationRealtimeBridge() {
+  useNotificationRealtime()
+  useKitchenRealtime()
+  return null
+}
 
 export function AppProviders({ children }: PropsWithChildren) {
   return (
     <Provider store={store}>
       <QueryClientProvider client={queryClient}>
+        <NotificationRealtimeBridge />
         {children}
         <ToastContainer
           position="top-right"

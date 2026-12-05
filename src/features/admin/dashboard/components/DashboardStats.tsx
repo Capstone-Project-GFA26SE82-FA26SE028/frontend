@@ -3,13 +3,9 @@ import { Icon } from '../../../../components/Icon/Icon'
 export function DashboardStats({
   users,
   active,
-  tables,
-  areas,
 }: {
   users: number | null
   active: number | null
-  tables: number | null
-  areas: number | null
 }) {
   const items = [
     {
@@ -33,25 +29,9 @@ export function DashboardStats({
       tone: 'bg-sky-100 text-sky-700',
       href: 'users',
     },
-    {
-      label: 'Tổng số bàn',
-      value: tables,
-      note: areas === null ? '' : areas + ' khu vực',
-      icon: 'table',
-      tone: 'bg-orange-100 text-orange-600',
-      href: 'tables',
-    },
-    {
-      label: 'Khu vực',
-      value: areas,
-      note: '',
-      icon: 'grid',
-      tone: 'bg-violet-100 text-violet-600',
-      href: 'areas',
-    },
   ]
   return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {items.map((item) => (
         <Link
           key={item.label}

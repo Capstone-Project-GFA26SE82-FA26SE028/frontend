@@ -17,7 +17,7 @@ function useKitchenScope() {
 const readPolicy = {
   retry: false,
   refetchInterval: (query: { state: { error: unknown } }) =>
-    kitchenAccessDenied(query.state.error) ? (false as const) : 15000,
+    kitchenAccessDenied(query.state.error) ? (false as const) : 60000,
   refetchIntervalInBackground: false,
   refetchOnWindowFocus: (query: { state: { error: unknown } }) =>
     !kitchenAccessDenied(query.state.error),

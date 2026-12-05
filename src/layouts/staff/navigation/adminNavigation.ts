@@ -13,13 +13,6 @@ export const adminNavigation: StaffNavigationGroup[] = [
     ],
   },
   {
-    title: 'QUẢN LÝ NHÀ HÀNG',
-    items: [
-      { to: '/admin/areas', label: 'Khu vực nhà hàng', icon: 'grid' },
-      { to: '/admin/tables', label: 'Bàn & QR', icon: 'utensils' },
-    ],
-  },
-  {
     title: 'CẤU HÌNH',
     items: [
       { to: '/admin/tax-fees', label: 'Thuế VAT và phí dịch vụ', icon: 'coin' },

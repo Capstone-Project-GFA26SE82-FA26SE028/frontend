@@ -13,7 +13,7 @@ export function useTables(filters: TableFilters, areaScope: string) {
   const enabled = !!restaurantId && user?.roleId === 'manager'
   const options = {
     enabled,
-    refetchInterval: 15000,
+    refetchInterval: 60000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: false,

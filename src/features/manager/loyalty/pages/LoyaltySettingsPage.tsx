@@ -9,6 +9,7 @@ import { Modal } from '../../../../components/Modal/Modal'
 import { getPolicy, getTiers, loyaltyError, savePolicy, saveTier, type PolicyInput, type TierInput } from '../api/loyaltyApi'
 import { TierForm, type TierDraft } from '../components/TierForm'
 import { PolicyForm } from '../components/PolicyForm'
+import { LoyaltyMembersPanel } from '../components/LoyaltyMembersPanel'
 
 const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
 const standardTiers = [
@@ -27,6 +28,7 @@ export function LoyaltySettingsPage() {
 function LoyaltySettings({ scope, restaurantId }: { scope: string; restaurantId: string }) {
   const client = useQueryClient()
   const key = ['manager-loyalty', scope]
+  const [tab, setTab] = useState<'settings' | 'members'>('settings')
   const [editing, setEditing] = useState<TierDraft | null>(null)
   const tiers = useQuery({ queryKey: [...key, 'tiers'], enabled: !!restaurantId, queryFn: ({ signal }) => getTiers(restaurantId, signal) })
   const policy = useQuery({ queryKey: [...key, 'policy'], enabled: !!restaurantId, queryFn: ({ signal }) => getPolicy(restaurantId, signal) })
@@ -58,6 +60,30 @@ function LoyaltySettings({ scope, restaurantId }: { scope: string; restaurantId:
         action={restaurantId && <button type="button" className="btn-secondary" disabled={tiers.isFetching || policy.isFetching || tierMutation.isPending || policyMutation.isPending} onClick={() => { void tiers.refetch(); void policy.refetch() }}><Icon name="refresh" size={17} />Làm mới</button>} />
       {!restaurantId ? <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Tài khoản chưa được gán nhà hàng. Vui lòng kiểm tra phân công.</p> : (
         <div className="space-y-6">
+          <div role="tablist" aria-label="Quản lý thành viên" className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'settings'}
+              onClick={() => setTab('settings')}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${tab === 'settings' ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              Hạng &amp; chính sách
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'members'}
+              onClick={() => setTab('members')}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${tab === 'members' ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              Thành viên &amp; điểm
+            </button>
+          </div>
+          {tab === 'members' ? (
+            <LoyaltyMembersPanel restaurantId={restaurantId} />
+          ) : (
+            <div className="space-y-6">
           <div className="flex items-start gap-3 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"><Icon name="shield" size={20} /><p><strong>Quy tắc xét hạng hiện tại:</strong> dựa trên tổng chi tiêu hợp lệ. Điểm quy đổi bên dưới được tính theo chính sách tích điểm đang áp dụng, khác với số dư điểm có thể dùng đổi thưởng.</p></div>
           <section aria-label="Cấu hình hạng thành viên">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold text-slate-800">Các hạng thành viên</h2><span className="text-xs text-slate-500">Sắp xếp theo ngưỡng chi tiêu tăng dần</span></div>
@@ -84,6 +110,8 @@ function LoyaltySettings({ scope, restaurantId }: { scope: string; restaurantId:
             <div>
               {policyMutation.isError && <div className="mb-4"><ErrorBox message={loyaltyError(policyMutation.error)} /></div>}
               <PolicyForm key={policy.data.policyId + ':' + policy.data.version} policy={policy.data} pending={policyMutation.isPending} onSave={(values) => policyMutation.mutate(values)} />
+            </div>
+          )}
             </div>
           )}
         </div>

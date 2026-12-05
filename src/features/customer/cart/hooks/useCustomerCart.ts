@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import {
   useMutation,
   useQuery,
@@ -73,6 +74,22 @@ export function useCustomerCart() {
       client.setQueryData(key, saved)
     },
   })
+  const erroredVersionRef = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (mutation.isError) {
+      if (erroredVersionRef.current === undefined) {
+        erroredVersionRef.current = cart.data?.version
+      } else if (
+        cart.data?.version &&
+        cart.data.version !== erroredVersionRef.current
+      ) {
+        erroredVersionRef.current = undefined
+        mutation.reset()
+      }
+    } else {
+      erroredVersionRef.current = undefined
+    }
+  }, [cart.data?.version, mutation])
   async function save(action: CartAction) {
     if (client.isMutating({ mutationKey }) > 0)
       throw new Error('A cart update is already in progress.')

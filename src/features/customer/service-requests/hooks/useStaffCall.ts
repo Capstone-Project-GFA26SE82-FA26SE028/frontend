@@ -20,7 +20,7 @@ export function useStaffCall(sessionId: string, open: boolean) {
     },
     enabled: open,
     retry: false,
-    refetchInterval: open ? 5_000 : false,
+    refetchInterval: open ? 30_000 : false,
   })
   const send = useMutation({
     mutationFn: () => {

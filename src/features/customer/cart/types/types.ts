@@ -63,3 +63,42 @@ export type CartItem = {
 }
 
 export type CartEditTarget = { index: number; line: CartLine; version: string }
+
+export type CartRealtimeEvent = {
+  tableSessionId: string
+  cartId?: string | null
+  version?: string | null
+  action: 'updated' | 'deleted' | 'ordered' | string
+  cart?: CustomerCart | null
+}
+
+export type TableSessionOrdersRealtimeEvent = {
+  tableSessionId: string
+  orderId?: string | null
+  action: string
+}
+
+export type TableSessionServiceRequestRealtimeEvent = {
+  tableSessionId: string
+  serviceRequestId?: string | null
+  status: string
+  type: string
+  action: string
+}
+
+export type TableSessionBillingRealtimeEvent = {
+  tableSessionId: string
+  checkoutId?: string | null
+  billId?: string | null
+  action: string
+}
+
+export type MenuRealtimeEvent = {
+  restaurantId: string
+  action: string
+  itemId?: string | null
+  categoryId?: string | null
+  optionId?: string | null
+  optionGroupId?: string | null
+  availability?: string | null
+}

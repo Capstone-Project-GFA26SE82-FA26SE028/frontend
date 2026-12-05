@@ -11,8 +11,28 @@ const policySchema = z.object({
   moneyPerRedeemedPoint: z.number().positive(),
   effectiveFrom: z.string(),
 })
+const memberSchema = z.object({
+  customerId: z.string(),
+  normalizedPhone: z.string(),
+  customerName: z.string(),
+  loyaltyTierId: z.string(),
+  loyaltyTierName: z.string(),
+  loyaltyTierCode: z.string(),
+  discountPercent: z.number(),
+  availablePoints: z.number(),
+  totalSpent: z.number(),
+  moneyPerRedeemedPoint: z.number(),
+})
+const memberPageSchema = z.object({
+  items: z.array(memberSchema),
+  totalCount: z.number(),
+  page: z.number(),
+  pageSize: z.number(),
+})
 export type LoyaltyTier = z.infer<typeof tierSchema>
 export type LoyaltyPolicy = z.infer<typeof policySchema>
+export type LoyaltyMember = z.infer<typeof memberSchema>
+export type LoyaltyMembersPage = z.infer<typeof memberPageSchema>
 export type TierInput = Omit<LoyaltyTier, 'loyaltyTierId'>
 export type PolicyInput = Pick<LoyaltyPolicy, 'spendPerPoint' | 'moneyPerRedeemedPoint'>
 
@@ -46,6 +66,20 @@ export async function saveTier(restaurantId: string, values: TierInput, tierId?:
 export async function savePolicy(restaurantId: string, values: PolicyInput) {
   const { data } = await axiosClient.put(`${base(restaurantId)}/policy`, values)
   return unwrap(data, policySchema)
+}
+
+export async function getLoyaltyMembers(
+  restaurantId: string,
+  page: number,
+  pageSize: number,
+  search: string,
+  signal: AbortSignal,
+) {
+  const { data } = await axiosClient.get(`${base(restaurantId)}/customers`, {
+    params: { page, pageSize, ...(search.trim() ? { search: search.trim() } : {}) },
+    signal,
+  })
+  return unwrap(data, memberPageSchema)
 }
 
 export function loyaltyError(error: unknown): string {

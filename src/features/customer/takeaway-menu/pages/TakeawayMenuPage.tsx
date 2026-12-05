@@ -1,4 +1,5 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useAppSelector } from '../../../../app/hooks'
 import { HomeHeader } from '../../../../components/HomeHeader/HomeHeader'
 import { Icon } from '../../../../components/Icon/Icon'
 import { NotFoundPage } from '../../../../pages/NotFoundPage'
@@ -9,6 +10,7 @@ import { TakeawayMenuFilters } from '../components/TakeawayMenuFilters'
 import { TakeawayDishList } from '../components/TakeawayDishList'
 import { TakeawayDishDetail } from '../components/TakeawayDishDetail'
 import { useTakeawayCart } from '../../takeaway-cart/hooks/useTakeawayCart'
+import { useRestaurantMenuRealtime } from '../../../notifications/utils/menuRealtimeSubscription'
 
 export function TakeawayMenuPage() {
   const { restaurantId = '' } = useParams()
@@ -27,10 +29,18 @@ export function TakeawayMenuPage() {
 }
 
 function TakeawayMenu({ restaurantId }: { restaurantId: string }) {
+  const navigate = useNavigate()
+  const isLoggedIn = useAppSelector((state) => !!state.auth.session?.user.userId)
+  useRestaurantMenuRealtime(restaurantId)
   const m = useTakeawayMenu(restaurantId)
   const cart = useTakeawayCart(restaurantId, m.restaurant.isSuccess)
   const count =
     cart.cart.data?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0
+  const redirectToLogin = () => {
+    navigate('/login', {
+      state: { from: '/restaurants/' + restaurantId + '/menu' },
+    })
+  }
   return (
     <div lang="vi" className="min-h-dvh bg-[#faf9f6] text-[#173e32]">
       <HomeHeader />
@@ -96,11 +106,13 @@ function TakeawayMenu({ restaurantId }: { restaurantId: string }) {
               Giỏ mang đi{count > 0 ? ' (' + count + ')' : ''}
             </span>
             <span>
-              {cart.cart.data?.quote?.isValid &&
-              cart.cart.data.quote.totalAmount !== null
-                ? cart.cart.data.quote.totalAmount.toLocaleString('vi-VN') +
-                  ' đ'
-                : 'Xem giỏ'}{' '}
+              {!isLoggedIn
+                ? 'Đăng nhập để đặt món'
+                : cart.cart.data?.quote?.isValid &&
+                    cart.cart.data.quote.totalAmount !== null
+                  ? cart.cart.data.quote.totalAmount.toLocaleString('vi-VN') +
+                    ' đ'
+                  : 'Xem giỏ'}{' '}
               →
             </span>
           </Link>
@@ -116,20 +128,26 @@ function TakeawayMenu({ restaurantId }: { restaurantId: string }) {
           onAdd={async (line) => {
             if (await cart.addItem(line)) m.setSelectedId(null)
           }}
+          onRequireLogin={!isLoggedIn ? redirectToLogin : undefined}
           pending={cart.pending}
           disabled={
-            !cart.cart.data ||
-            cart.cart.isFetching ||
-            cart.cart.isError ||
-            cart.needsReload
+            isLoggedIn &&
+            (!cart.cart.data ||
+              cart.cart.isFetching ||
+              cart.cart.isError ||
+              cart.needsReload)
           }
           cartError={
-            cart.error ||
-            (cart.needsReload
-              ? 'Giỏ hàng cần được tải lại trước khi thêm món.'
-              : '')
+            isLoggedIn
+              ? cart.error ||
+                (cart.needsReload
+                  ? 'Giỏ hàng cần được tải lại trước khi thêm món.'
+                  : '')
+              : ''
           }
-          cartLoading={cart.cart.isFetching || cart.cart.isPending}
+          cartLoading={
+            isLoggedIn && (cart.cart.isFetching || cart.cart.isPending)
+          }
           onReload={() => void cart.reload()}
         />
       )}

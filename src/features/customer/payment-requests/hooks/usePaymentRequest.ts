@@ -22,7 +22,7 @@ export function usePaymentRequest(sessionId: string) {
     retry: false,
     refetchInterval: (result) => {
       const status = result.state.data?.status
-      return status && status !== 'Completed' ? 5_000 : false
+      return status && status !== 'Completed' ? 30_000 : false
     },
   })
   const send = useMutation({

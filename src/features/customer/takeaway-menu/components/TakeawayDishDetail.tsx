@@ -8,6 +8,7 @@ export function TakeawayDishDetail({
   dish,
   onClose,
   onAdd,
+  onRequireLogin,
   pending,
   disabled,
   cartError,
@@ -17,6 +18,7 @@ export function TakeawayDishDetail({
   dish: TakeawayDish
   onClose: () => void
   onAdd: (line: TakeawaySelection) => Promise<void>
+  onRequireLogin?: () => void
   pending: boolean
   disabled: boolean
   cartError: string
@@ -90,6 +92,7 @@ export function TakeawayDishDetail({
           pending={pending}
           disabled={disabled}
           onAdd={onAdd}
+          onRequireLogin={onRequireLogin}
         />
         <button
           type="button"

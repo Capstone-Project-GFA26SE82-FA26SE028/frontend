@@ -1,0 +1,220 @@
+import { useEffect } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
+import { toast } from 'react-toastify'
+import { useAppSelector } from '../../../app/hooks'
+import { store } from '../../../app/store'
+import type {
+  MenuRealtimeEvent,
+  NotificationRealtimeEvent,
+  PlatformRealtimeEvent,
+  ReservationRealtimeEvent,
+  TakeawayOrderRealtimeEvent,
+} from '../types/notification'
+import {
+  attachNotificationMenuConnection,
+  detachNotificationMenuConnection,
+  handleMenuUpdatedEvent,
+} from '../utils/menuRealtimeSubscription'
+
+function buildNotificationHubUrl() {
+  const apiUrl = import.meta.env.VITE_API_URL || '/api'
+  return apiUrl.replace(/\/+$/, '') + '/hubs/notifications'
+}
+
+function invalidateTakeawayQueries(
+  queryClient: QueryClient,
+  userId: string,
+  restaurantId?: string,
+  orderId?: string,
+) {
+  void queryClient.invalidateQueries({ queryKey: ['takeaway-orders', userId] })
+
+  const normalizedRestaurant = restaurantId?.toLowerCase()
+  const normalizedOrder = orderId?.toLowerCase()
+  if (normalizedRestaurant && normalizedOrder) {
+    void queryClient.invalidateQueries({
+      queryKey: ['takeaway-order', userId, normalizedRestaurant, normalizedOrder],
+    })
+    void queryClient.invalidateQueries({
+      queryKey: ['customer-refund-account', userId, normalizedRestaurant, normalizedOrder],
+    })
+  } else {
+    void queryClient.invalidateQueries({ queryKey: ['takeaway-order', userId] })
+    void queryClient.invalidateQueries({ queryKey: ['customer-refund-account', userId] })
+  }
+}
+
+export function useNotificationRealtime() {
+  const queryClient = useQueryClient()
+  const userId = useAppSelector((s) => s.auth.session?.user?.userId)
+  const roleId = useAppSelector((s) => s.auth.session?.user?.roleId)
+  const hasToken = useAppSelector((s) => !!s.auth.session?.accessToken)
+
+  useEffect(() => {
+    if (!userId || !hasToken) return
+
+    let disposed = false
+    const key = ['notifications', userId]
+
+    const connection = new HubConnectionBuilder()
+      .withUrl(buildNotificationHubUrl(), {
+        accessTokenFactory: () =>
+          store.getState().auth.session?.accessToken ?? '',
+        withCredentials: true,
+      })
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning)
+      .build()
+
+    connection.on('NotificationReceived', (payload: NotificationRealtimeEvent) => {
+      if (disposed || !payload) return
+      void queryClient.invalidateQueries({ queryKey: key })
+      if (
+        payload.entityType === 'Order' &&
+        (payload.type?.startsWith('Takeaway') || payload.type?.startsWith('Refund'))
+      ) {
+        invalidateTakeawayQueries(queryClient, userId, payload.restaurantId, payload.entityId)
+      }
+      toast.info(payload.title || 'Bạn có thông báo mới.', {
+        toastId: `notif-${payload.notificationId}`,
+      })
+    })
+
+    connection.on('TakeawayOrderUpdated', (payload: TakeawayOrderRealtimeEvent) => {
+      if (
+        disposed ||
+        !payload ||
+        payload.customerUserId?.toLowerCase() !== userId.toLowerCase()
+      ) {
+        return
+      }
+      invalidateTakeawayQueries(queryClient, userId, payload.restaurantId, payload.orderId)
+    })
+
+    connection.on('MenuUpdated', (payload: MenuRealtimeEvent) => {
+      if (disposed) return
+      handleMenuUpdatedEvent(queryClient, payload)
+    })
+
+    connection.on('ReservationUpdated', (payload: ReservationRealtimeEvent) => {
+      if (
+        disposed ||
+        !payload ||
+        payload.customerUserId?.toLowerCase() !== userId.toLowerCase()
+      ) {
+        return
+      }
+      void queryClient.invalidateQueries({ queryKey: ['my-reservations', userId] })
+
+      const place = payload.restaurantName ? ` tại ${payload.restaurantName}` : ''
+      const tables =
+        payload.assignedTableCodes && payload.assignedTableCodes.length > 0
+          ? ` (Bàn ${payload.assignedTableCodes.join(', ')})`
+          : ''
+      const message =
+        payload.action === 'confirmed'
+          ? `Nhà hàng đã xác nhận đặt bàn${place}${tables}.`
+          : payload.action === 'rejected'
+            ? `Yêu cầu đặt bàn${place} đã bị từ chối.`
+            : payload.action === 'updated'
+              ? `Lịch đặt bàn${place} vừa được nhà hàng cập nhật${tables}.`
+              : payload.action === 'cancelled'
+                ? `Đặt bàn${place} đã được hủy.`
+                : payload.action === 'checked_in'
+                  ? `Bạn đã nhận bàn${place}${tables}.`
+                  : payload.action === 'expired'
+                    ? `Yêu cầu đặt bàn${place} đã hết hạn duyệt.`
+                    : payload.action === 'no_show'
+                      ? `Đặt bàn${place} đã chuyển sang không đến do quá giờ giữ bàn.`
+                      : null
+      if (message) {
+        toast.info(message, {
+          toastId: `reservation-${payload.reservationId}-${payload.action}`,
+        })
+      }
+    })
+
+    if (roleId === 'platform_admin') {
+      const invalidatePlatformLogs = () => {
+        void queryClient.invalidateQueries({ queryKey: ['activity-logs'] })
+        void queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
+      }
+
+      connection.on('PlatformUpdated', (payload: PlatformRealtimeEvent) => {
+        if (disposed || !payload) return
+        if (payload.scope === 'sessions') {
+          void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+          invalidatePlatformLogs()
+          return
+        }
+        if (payload.scope === 'users') {
+          void queryClient.invalidateQueries({ queryKey: ['users'] })
+          void queryClient.invalidateQueries({ queryKey: ['restaurants', 'staff'] })
+          invalidatePlatformLogs()
+          return
+        }
+        if (payload.scope === 'staff-transfer') {
+          void queryClient.invalidateQueries({ queryKey: ['staff-transfer'] })
+          void queryClient.invalidateQueries({ queryKey: ['users'] })
+          void queryClient.invalidateQueries({ queryKey: ['restaurants', 'staff'] })
+          invalidatePlatformLogs()
+          return
+        }
+        if (payload.scope === 'registrations') {
+          void queryClient.invalidateQueries({ queryKey: ['restaurant-registrations'] })
+          void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
+          void queryClient.invalidateQueries({ queryKey: ['users'] })
+          invalidatePlatformLogs()
+          if (payload.action === 'registration_submitted') {
+            toast.info('Có hồ sơ đăng ký nhà hàng mới đang chờ duyệt.', {
+              toastId: 'platform-new-registration',
+            })
+          }
+          return
+        }
+        if (payload.scope === 'restaurants') {
+          void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
+          invalidatePlatformLogs()
+        }
+      })
+    }
+
+    connection.onreconnected(() => {
+      if (disposed) return
+      attachNotificationMenuConnection(connection)
+      void queryClient.invalidateQueries({ queryKey: key })
+      invalidateTakeawayQueries(queryClient, userId)
+      void queryClient.invalidateQueries({ queryKey: ['my-reservations', userId] })
+      void queryClient.invalidateQueries({ queryKey: ['takeaway-menu', userId] })
+      void queryClient.invalidateQueries({ queryKey: ['takeaway-cart-edit-menu'] })
+      void queryClient.invalidateQueries({ queryKey: ['takeaway-cart', userId] })
+      if (roleId === 'platform_admin') {
+        void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+        void queryClient.invalidateQueries({ queryKey: ['users'] })
+        void queryClient.invalidateQueries({ queryKey: ['staff-transfer'] })
+        void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
+        void queryClient.invalidateQueries({ queryKey: ['restaurant-registrations'] })
+        void queryClient.invalidateQueries({ queryKey: ['activity-logs'] })
+        void queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
+      }
+    })
+
+    void connection
+      .start()
+      .then(() => {
+        if (disposed) {
+          void connection.stop().catch(() => {})
+          return
+        }
+        attachNotificationMenuConnection(connection)
+      })
+      .catch(() => {})
+
+    return () => {
+      disposed = true
+      detachNotificationMenuConnection(connection)
+      void connection.stop().catch(() => {})
+    }
+  }, [hasToken, queryClient, roleId, userId])
+}

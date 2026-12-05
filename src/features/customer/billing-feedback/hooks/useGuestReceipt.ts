@@ -7,7 +7,7 @@ export function useGuestReceipt(sessionId: string, enabled = true, poll = false)
     queryFn: ({ signal }) => getGuestReceipt(sessionId, signal),
     enabled: enabled && Boolean(sessionId),
     retry: false,
-    refetchInterval: (query) => poll && !query.state.data ? 5000 : false,
+    refetchInterval: (query) => poll && !query.state.data ? 15000 : false,
     gcTime: 0,
   })
 }

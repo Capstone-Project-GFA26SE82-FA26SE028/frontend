@@ -29,10 +29,10 @@ export function useTakeawayMenu(restaurantId: string) {
     refetchOnWindowFocus: false,
   })
   const query = (search: string, categoryId: string) => ({
-    queryKey: ['takeaway-menu', userId, restaurantId, { search, categoryId }],
+    queryKey: ['takeaway-menu', userId ?? 'guest', restaurantId, { search, categoryId }],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getTakeawayMenu(restaurantId, { search, categoryId }, signal),
-    enabled: !!userId && restaurant.isSuccess,
+    enabled: restaurant.isSuccess,
     retry: false,
     staleTime: 30000,
     refetchOnWindowFocus: false,

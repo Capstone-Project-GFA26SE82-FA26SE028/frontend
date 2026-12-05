@@ -14,7 +14,7 @@ export function CheckoutReceipt({ orderId }: { orderId: string }) {
       getSubmittedOrder(table!.tableSessionId, orderId, signal),
     enabled: !!table,
     retry: false,
-    refetchInterval: 15000,
+    refetchInterval: 60000,
   })
   return (
     <section className="mx-auto max-w-2xl py-8">

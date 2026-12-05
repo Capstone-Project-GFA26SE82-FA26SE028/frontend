@@ -1,5 +1,5 @@
 import { axiosClient } from '../../../../api/axiosClient'
-import type { BillPayOsPayment, CashierBill, CashierVoucher } from '../types/types'
+import type { BillLoyaltyCustomer, BillPayOsPayment, CashierBill, CashierVoucher } from '../types/types'
 
 export async function createBillPayOsPayment(
   billId: string,
@@ -115,5 +115,55 @@ export async function getCashierVouchers(restaurantId: string, page: number, sig
     signal,
   })
   if (!data.isSuccess || !data.result) throw new Error(data.message || 'Không thể tải danh sách mã.')
+  return data.result
+}
+
+export async function getBillLoyalty(billId: string, signal: AbortSignal) {
+  const { data } = await axiosClient.get<{
+    isSuccess: boolean
+    message?: string | null
+    result: BillLoyaltyCustomer | null
+  }>(`/bills/${billId}/loyalty`, { signal })
+  if (!data.isSuccess) throw new Error(data.message || 'Không thể tải thông tin thành viên.')
+  return data.result
+}
+
+export async function redeemBillPoints(billId: string, points: number) {
+  const { data } = await axiosClient.post<{
+    isSuccess: boolean
+    message?: string | null
+    result: CashierBill
+  }>(`/bills/${billId}/loyalty/redeem`, { points })
+  if (!data.isSuccess || !data.result) throw new Error(data.message || 'Không thể đổi điểm trên hóa đơn.')
+  return data.result
+}
+
+export async function removeBillRedeemedPoints(billId: string) {
+  const { data } = await axiosClient.delete<{
+    isSuccess: boolean
+    message?: string | null
+    result: CashierBill
+  }>(`/bills/${billId}/loyalty/redeem`)
+  if (!data.isSuccess || !data.result) throw new Error(data.message || 'Không thể hủy đổi điểm trên hóa đơn.')
+  return data.result
+}
+
+export async function applyBillTierDiscount(billId: string) {
+  const { data } = await axiosClient.post<{
+    isSuccess: boolean
+    message?: string | null
+    result: CashierBill
+  }>(`/bills/${billId}/loyalty/tier-discount`)
+  if (!data.isSuccess || !data.result) throw new Error(data.message || 'Không thể áp dụng ưu đãi hạng.')
+  return data.result
+}
+
+export async function removeBillTierDiscount(billId: string) {
+  const { data } = await axiosClient.delete<{
+    isSuccess: boolean
+    message?: string | null
+    result: CashierBill
+  }>(`/bills/${billId}/loyalty/tier-discount`)
+  if (!data.isSuccess || !data.result) throw new Error(data.message || 'Không thể gỡ ưu đãi hạng.')
   return data.result
 }

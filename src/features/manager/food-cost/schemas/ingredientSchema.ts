@@ -46,3 +46,19 @@ export const recipeSchema = z.object({
     }),
   ),
 })
+
+export const estimatedCostLineSchema = z.object({
+  ingredientRef: z.string(),
+  baseQuantity: z.number(),
+  availableBaseQuantity: z.number(),
+  weightedUnitCost: z.number().nullable(),
+  estimatedCost: z.number().nullable(),
+})
+
+export const estimatedCostSchema = z.object({
+  recipeVersionId: z.string(),
+  currency: z.string(),
+  isComplete: z.boolean(),
+  estimatedCostPerPortion: z.number().nullable(),
+  ingredients: z.array(estimatedCostLineSchema),
+})

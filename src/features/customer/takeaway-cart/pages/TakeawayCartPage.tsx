@@ -12,6 +12,7 @@ import { Icon } from '../../../../components/Icon/Icon'
 import { NotFoundPage } from '../../../../pages/NotFoundPage'
 import { getAllOnlineRestaurants } from '../../restaurants/api/restaurantApi'
 import { useTakeawayCart } from '../hooks/useTakeawayCart'
+import { useRestaurantMenuRealtime } from '../../../notifications/utils/menuRealtimeSubscription'
 
 export function TakeawayCartPage() {
   const { restaurantId = '' } = useParams()
@@ -30,6 +31,7 @@ export function TakeawayCartPage() {
 }
 
 function TakeawayCartContent({ restaurantId }: { restaurantId: string }) {
+  useRestaurantMenuRealtime(restaurantId)
   const model = useTakeawayCart(restaurantId)
   const cart = model.cart.data
   const [editing, setEditing] = useState<TakeawayCartEditTarget | null>(null)

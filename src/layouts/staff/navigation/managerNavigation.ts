@@ -70,16 +70,22 @@ export const managerNavigation: StaffNavigationGroup[] = [
     ],
   },
   {
-    title: 'THEO DÕI VẬN HÀNH',
+    title: 'QUẢN LÝ NHÀ HÀNG',
     items: [
-      { to: '/manager/reports', label: 'Báo cáo nhà hàng', icon: 'chart' },
-      { to: '/manager/orders', label: 'Quản lí đơn hàng', icon: 'clipboard' },
-      { to: '/manager/payments', label: 'Quản lý thanh toán', icon: 'coin' },
+      { to: '/manager/areas', label: 'Khu vực nhà hàng', icon: 'grid' },
       {
         to: '/manager/table-monitoring',
         label: 'Bàn & QR',
         icon: 'utensils',
       },
+    ],
+  },
+  {
+    title: 'THEO DÕI VẬN HÀNH',
+    items: [
+      { to: '/manager/reports', label: 'Báo cáo nhà hàng', icon: 'chart' },
+      { to: '/manager/orders', label: 'Quản lí đơn hàng', icon: 'clipboard' },
+      { to: '/manager/payments', label: 'Quản lý thanh toán', icon: 'coin' },
       { to: '/manager/kitchen-monitoring', label: 'Tiến độ bếp', icon: 'fire' },
       {
         to: '/manager/staff-activity',

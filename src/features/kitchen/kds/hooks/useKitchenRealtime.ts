@@ -1,0 +1,384 @@
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
+import { toast } from 'react-toastify'
+import { useAppSelector } from '../../../../app/hooks'
+import { store } from '../../../../app/store'
+
+type KitchenRealtimeEvent = {
+  restaurantId: string
+  orderId?: string | null
+  kitchenTaskId?: string | null
+  action: string
+}
+
+type RestaurantStaffRealtimeEvent = {
+  restaurantId: string
+  scope: string
+  action: string
+  tableSessionId?: string | null
+  tableId?: string | null
+  orderId?: string | null
+  reservationId?: string | null
+  billId?: string | null
+  paymentId?: string | null
+}
+
+function buildStaffHubUrl() {
+  const apiUrl = import.meta.env.VITE_API_URL || '/api'
+  return apiUrl.replace(/\/+$/, '') + '/hubs/restaurant-staff'
+}
+
+export function useKitchenRealtime() {
+  const queryClient = useQueryClient()
+  const user = useAppSelector((s) => s.auth.session?.user)
+  const hasToken = useAppSelector((s) => !!s.auth.session?.accessToken)
+  const roleId = user?.roleId
+  const restaurantId = user?.restaurantId
+  const active =
+    hasToken &&
+    !!restaurantId &&
+    (roleId === 'kitchen' ||
+      roleId === 'manager' ||
+      roleId === 'cashier' ||
+      roleId === 'admin')
+
+  useEffect(() => {
+    if (!active || !restaurantId || !roleId) return
+
+    let disposed = false
+    const kitchenPrefix =
+      roleId === 'kitchen'
+        ? ['kitchen-live']
+        : roleId === 'manager'
+          ? ['manager-kitchen']
+          : null
+
+    const connection = new HubConnectionBuilder()
+      .withUrl(buildStaffHubUrl(), {
+        accessTokenFactory: () =>
+          store.getState().auth.session?.accessToken ?? '',
+        withCredentials: true,
+      })
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning)
+      .build()
+
+    const invalidateManagerTables = () => {
+      void queryClient.invalidateQueries({ queryKey: ['tables'] })
+      void queryClient.invalidateQueries({ queryKey: ['areas'] })
+      void queryClient.invalidateQueries({ queryKey: ['table-qr'] })
+      void queryClient.invalidateQueries({ queryKey: ['manager-tables'] })
+      void queryClient.invalidateQueries({ queryKey: ['manager-table-areas'] })
+      void queryClient.invalidateQueries({ queryKey: ['manager-table-qr'] })
+    }
+
+    const invalidateManagerInventory = () => {
+      void queryClient.invalidateQueries({ queryKey: ['manager-inventory'] })
+    }
+
+    const invalidateManagerMenu = () => {
+      void queryClient.invalidateQueries({ queryKey: ['manager-catalog'] })
+      void queryClient.invalidateQueries({ queryKey: ['manager-menu-options'] })
+    }
+
+    const invalidateManagerOperations = () => {
+      void queryClient.invalidateQueries({ queryKey: ['manager-kitchen'] })
+    }
+
+    const invalidateManagerStaffActivity = () => {
+      void queryClient.invalidateQueries({ queryKey: ['manager-staff-activity'] })
+    }
+
+    const invalidateManagerReports = () => {
+      void queryClient.invalidateQueries({ queryKey: ['manager-reports'] })
+    }
+
+    connection.on('MenuUpdated', (payload: { restaurantId?: string }) => {
+      if (
+        disposed ||
+        !payload ||
+        payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
+      ) {
+        return
+      }
+      if (kitchenPrefix) {
+        void queryClient.invalidateQueries({ queryKey: kitchenPrefix })
+      }
+      if (roleId === 'manager') {
+        invalidateManagerMenu()
+      }
+    })
+
+    if (kitchenPrefix) {
+      connection.on('KitchenUpdated', (payload: KitchenRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
+        ) {
+          return
+        }
+        void queryClient.invalidateQueries({ queryKey: kitchenPrefix })
+
+        if (roleId === 'manager' && payload.action === 'item_cancelled') {
+          invalidateManagerStaffActivity()
+        }
+
+        if (roleId === 'kitchen') {
+          if (
+            payload.action === 'order_created' ||
+            payload.action === 'order_confirmed'
+          ) {
+            toast.info('Có món mới cần chế biến.', {
+              toastId: 'kitchen-new-order',
+            })
+          } else if (payload.action === 'item_cancelled') {
+            toast.info('Có món vừa được hủy.', {
+              toastId: 'kitchen-item-cancelled',
+            })
+          }
+        }
+      })
+    }
+
+    if (roleId === 'manager') {
+      connection.on('WaiterUpdated', (payload: RestaurantStaffRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
+        ) {
+          return
+        }
+        if (payload.scope === 'tables') {
+          invalidateManagerTables()
+          invalidateManagerOperations()
+          return
+        }
+        if (payload.scope === 'orders') {
+          invalidateManagerOperations()
+          invalidateManagerStaffActivity()
+          return
+        }
+        if (payload.scope === 'staff-activity') {
+          invalidateManagerStaffActivity()
+          return
+        }
+        if (payload.scope === 'cash-collection') {
+          invalidateManagerOperations()
+          invalidateManagerReports()
+        }
+      })
+
+      connection.on('CashierUpdated', (payload: RestaurantStaffRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
+        ) {
+          return
+        }
+        if (payload.scope === 'billing') {
+          invalidateManagerStaffActivity()
+          invalidateManagerOperations()
+          invalidateManagerReports()
+          return
+        }
+        if (payload.scope === 'takeaway') {
+          invalidateManagerOperations()
+          invalidateManagerReports()
+          return
+        }
+        if (payload.scope === 'shifts') {
+          invalidateManagerReports()
+          return
+        }
+        if (payload.scope === 'tax-fees') {
+          void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
+          return
+        }
+        if (payload.scope === 'payment-settings') {
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
+        }
+      })
+
+      connection.on('InventoryUpdated', (payload: RestaurantStaffRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
+        ) {
+          return
+        }
+        invalidateManagerInventory()
+      })
+    }
+
+    if (roleId === 'cashier') {
+      connection.on('CashierUpdated', (payload: RestaurantStaffRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
+        ) {
+          return
+        }
+
+        if (payload.scope === 'takeaway') {
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'takeaway-orders'] })
+          void queryClient.invalidateQueries({
+            predicate: (query) =>
+              query.queryKey[0] === 'cashier' &&
+              query.queryKey[1] === 'takeaway-refund-account' &&
+              (!payload.orderId ||
+                String(query.queryKey[4] ?? '').toLowerCase() === payload.orderId.toLowerCase()),
+          })
+          return
+        }
+
+        if (payload.scope === 'billing') {
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'billing-queue'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'billing-areas'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'open-counter-tables'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'cash-handover'] })
+          void queryClient.invalidateQueries({
+            predicate: (query) =>
+              query.queryKey[0] === 'cashier' &&
+              query.queryKey[1] === 'bill-details' &&
+              (!payload.billId ||
+                String(query.queryKey[2] ?? '').toLowerCase() === payload.billId.toLowerCase()),
+          })
+
+          if (
+            payload.action === 'payos_webhook' ||
+            payload.action === 'payos_reconciled' ||
+            !!payload.paymentId
+          ) {
+            window.dispatchEvent(
+              new CustomEvent('cashier:payos-webhook', { detail: payload }),
+            )
+          }
+          return
+        }
+
+        if (payload.scope === 'shifts') {
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'current-shift'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'cash-movement-shift'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'cash-movements'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'shift-reports'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'shift-reconciliation'] })
+          return
+        }
+
+        if (payload.scope === 'tax-fees') {
+          void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier'] })
+        }
+      })
+
+      connection.on('WaiterUpdated', (payload: RestaurantStaffRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase() ||
+          payload.scope !== 'reservations'
+        ) {
+          return
+        }
+        void queryClient.invalidateQueries({
+          queryKey: ['cashier', 'reservations', restaurantId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['cashier', 'reservation-availability', restaurantId],
+        })
+
+        const message =
+          payload.action === 'created'
+            ? 'Có yêu cầu đặt bàn mới từ khách hàng.'
+            : payload.action === 'cancelled'
+              ? 'Một lịch đặt bàn vừa được hủy.'
+              : payload.action === 'expired'
+                ? 'Có yêu cầu đặt bàn đã quá hạn duyệt.'
+                : payload.action === 'no_show'
+                  ? 'Có đặt bàn quá giờ giữ chỗ (Không đến).'
+                  : null
+        if (message) {
+          toast.info(message, {
+            toastId: `staff-reservation-${payload.reservationId ?? 'list'}-${payload.action}`,
+          })
+        }
+      })
+    }
+
+    if (roleId === 'admin') {
+      connection.on('CashierUpdated', (payload: RestaurantStaffRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
+        ) {
+          return
+        }
+        if (payload.scope === 'tax-fees') {
+          void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
+          return
+        }
+        if (payload.scope === 'payment-settings') {
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
+        }
+      })
+
+      connection.on('WaiterUpdated', (payload: RestaurantStaffRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase() ||
+          payload.scope !== 'staff-activity'
+        ) {
+          return
+        }
+        void queryClient.invalidateQueries({ queryKey: ['users'] })
+      })
+    }
+
+    connection.onreconnected(() => {
+      if (disposed) return
+      if (kitchenPrefix) {
+        void queryClient.invalidateQueries({ queryKey: kitchenPrefix })
+      }
+      if (roleId === 'manager') {
+        invalidateManagerTables()
+        invalidateManagerInventory()
+        invalidateManagerMenu()
+        invalidateManagerStaffActivity()
+        invalidateManagerReports()
+        void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
+        void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
+      }
+      if (roleId === 'cashier') {
+        void queryClient.invalidateQueries({ queryKey: ['cashier'] })
+        void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
+      }
+      if (roleId === 'admin') {
+        void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
+        void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
+        void queryClient.invalidateQueries({ queryKey: ['users'] })
+      }
+    })
+
+    void connection
+      .start()
+      .then(() => {
+        if (disposed) {
+          void connection.stop().catch(() => {})
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      disposed = true
+      void connection.stop().catch(() => {})
+    }
+  }, [active, queryClient, restaurantId, roleId])
+}
