@@ -1,6 +1,6 @@
 import { axiosClient } from '../../../../api/axiosClient'
 
-type Amount = { knownAmount: number; amount: number | null }
+type Amount = { knownAmount: number; amount: number | null; isComplete?: boolean }
 export type Totals = Record<
   | 'collections'
   | 'refunds'
@@ -12,12 +12,13 @@ export type Totals = Record<
   | 'serviceFees'
   | 'roundingAdjustment',
   Amount
-> & { paidOrders: { knownCount: number; count: number | null } }
+> & { paidOrders: { knownCount: number; count: number | null; isComplete?: boolean } }
 type Group = { key: string; totals: Totals }
 type Warning = { code: string; message: string }
 export type ReportResponses = {
   period: { timeZone: string; fromLocal: string; toLocal: string }
   sales: {
+    isComplete?: boolean
     totals: Totals
     groups: Group[]
     channels: Group[]
@@ -26,10 +27,12 @@ export type ReportResponses = {
     warnings: Warning[]
   }
   dishes: {
+    isComplete?: boolean
+    quantityComplete?: boolean
     items: {
       itemId: string
       names: string[]
-      quantity: { knownQuantity: number; quantity: number | null }
+      quantity: { knownQuantity: number; quantity: number | null; isComplete?: boolean }
       grossSales: Amount
       discounts: Amount
       netSales: Amount
