@@ -1,10 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Badge } from '../../../../components/Badge/Badge'
 import { Modal } from '../../../../components/Modal/Modal'
 import type { useCashierReservations } from '../hooks/useCashierReservations'
 import type {
   CashierReservation,
-  ReservationAreaOption,
 } from '../types/types'
 import {
   formatReservationWindow,
@@ -16,7 +15,7 @@ import {
   canStaffConfirmOrReject,
   canStaffModifyConfirmed,
 } from '../utils/reservationHelpers'
-import { ReservationTablePicker } from './ReservationTablePicker'
+import { ReservationReviewDialog } from './ReservationReviewDialog'
 
 type MutationBundle = Pick<
   ReturnType<typeof useCashierReservations>,
@@ -25,8 +24,6 @@ type MutationBundle = Pick<
 
 export function ReservationDetails({
   selected,
-  areas,
-  areasError,
   nowMs,
   listHasError,
   confirm,
@@ -36,15 +33,14 @@ export function ReservationDetails({
   cancel,
 }: {
   selected?: CashierReservation
-  areas: ReservationAreaOption[]
-  areasError?: unknown
   nowMs: number
   listHasError: boolean
 } & MutationBundle) {
-  const [pickerMode, setPickerMode] = useState<'confirm' | 'edit' | null>(null)
+  const [pickerMode, setPickerMode] = useState<'edit' | null>(null)
   const [confirmAction, setConfirmAction] = useState<
-    'reject' | 'cancel' | null
+    'confirm' | 'reject' | 'cancel' | null
   >(null)
+  const sending = useRef(false)
 
   if (!selected) {
     return (
@@ -105,26 +101,24 @@ export function ReservationDetails({
           </dd>
           {selected.holdUntil && (
             <p className="mt-1 text-xs text-slate-600">
-              Giữ bàn đến {formatVietnamTime(selected.holdUntil)}
+              Hạn khách đến: {formatVietnamTime(selected.holdUntil)}
             </p>
           )}
         </div>
 
         <div className="rounded-xl border border-slate-100 px-4 py-3">
           <dt className="text-xs font-semibold text-slate-500">
-            Khu vực & bàn được xếp
+            Liên hệ và tiếp nhận
           </dt>
           <dd className="mt-1 font-medium text-slate-900">
-            {selected.assignedTableCodes.length > 0 ? (
-              <>
-                {selected.assignedAreaName
-                  ? `${selected.assignedAreaName} · `
-                  : ''}
-                Bàn {selected.assignedTableCodes.join(', ')}
-              </>
-            ) : (
-              <span className="text-slate-500">Chưa gán bàn</span>
-            )}
+            <a href={`tel:${selected.phone.replace(/[^+0-9]/g, '')}`}
+              className="font-semibold text-emerald-700 underline underline-offset-4">
+              Gọi khách: {selected.phone}
+            </a>
+            <p className="mt-2 text-xs font-normal leading-5 text-slate-600">
+              Kiểm tra khả năng tiếp nhận và trao đổi với khách trước khi duyệt.
+              Việc sắp xếp bàn do nhà hàng xử lý riêng khi đón khách.
+            </p>
           </dd>
         </div>
 
@@ -155,8 +149,7 @@ export function ReservationDetails({
 
         {selected.status === 'Confirmed' && !allowCheckIn && (
           <p className="rounded-xl bg-sky-50 px-4 py-3 text-xs text-sky-900">
-            Nút nhận bàn sẽ mở từ trước giờ hẹn 30 phút cho đến hết thời gian
-            giữ bàn.
+            Có thể ghi nhận khách đến từ 30 phút trước giờ hẹn đến hạn khách đến.
           </p>
         )}
       </dl>
@@ -176,9 +169,9 @@ export function ReservationDetails({
               type="button"
               disabled={!allowConfirmOrReject || busy}
               className="btn-primary flex-1"
-              onClick={() => setPickerMode('confirm')}
+              onClick={() => setConfirmAction('confirm')}
             >
-              Xác nhận & xếp bàn
+              Xác nhận đặt bàn
             </button>
           </div>
         )}
@@ -199,7 +192,7 @@ export function ReservationDetails({
               className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-45"
               onClick={() => setPickerMode('edit')}
             >
-              Đổi giờ / bàn
+              Đổi giờ đến
             </button>
             <button
               type="button"
@@ -207,12 +200,17 @@ export function ReservationDetails({
               className="btn-primary flex-1"
               onClick={() => checkIn.mutate(selected.reservationId)}
             >
-              {checkIn.isPending ? 'Đang check-in…' : 'Khách nhận bàn'}
+              {checkIn.isPending ? 'Đang ghi nhận…' : 'Khách đã đến'}
             </button>
           </div>
         )}
 
-        {selected.status !== 'Pending' && selected.status !== 'Confirmed' && (
+        {selected.status === 'CheckedIn' && (
+          <p className="text-center text-xs text-slate-600">
+            Khách đã đến. Sắp xếp và mở bàn riêng để bắt đầu phục vụ.
+          </p>
+        )}
+        {selected.status !== 'Pending' && selected.status !== 'Confirmed' && selected.status !== 'CheckedIn' && (
           <p className="text-center text-xs text-slate-500">
             Yêu cầu đặt bàn đã ở trạng thái kết thúc ({statusMeta.label}).
           </p>
@@ -220,25 +218,16 @@ export function ReservationDetails({
       </div>
 
       {pickerMode && (
-        <ReservationTablePicker
+        <ReservationReviewDialog
           key={`${selected.reservationId}-${pickerMode}`}
           mode={pickerMode}
           reservation={selected}
-          areas={areas}
-          areasError={areasError}
           submitting={confirm.isPending || update.isPending}
           onClose={() => setPickerMode(null)}
-          onConfirm={(tableIds) =>
-            confirm.mutateAsync({
-              reservationId: selected.reservationId,
-              tableIds,
-            })
-          }
-          onUpdate={({ startAt, tableIds }) =>
+          onUpdate={({ startAt }) =>
             update.mutateAsync({
               reservationId: selected.reservationId,
               startAt,
-              tableIds,
             })
           }
         />
@@ -247,15 +236,19 @@ export function ReservationDetails({
       {confirmAction && (
         <Modal
           title={
-            confirmAction === 'reject'
+            confirmAction === 'confirm'
+              ? 'Xác nhận yêu cầu đặt bàn'
+              : confirmAction === 'reject'
               ? 'Từ chối yêu cầu đặt bàn'
               : 'Hủy lịch đặt bàn đã xác nhận'
           }
-          onClose={() => setConfirmAction(null)}
+          onClose={() => { if (!busy) setConfirmAction(null) }}
         >
           <div className="space-y-4 p-6">
             <p className="text-sm text-slate-700">
-              {confirmAction === 'reject'
+              {confirmAction === 'confirm'
+                ? `Bạn đã kiểm tra khả năng tiếp nhận và trao đổi với ${selected.contactName}? Xác nhận lịch hẹn cho ${selected.partySize} khách lúc ${formatReservationWindow(selected.startAt, selected.endAt)}. Việc xếp bàn được xử lý riêng.`
+                : confirmAction === 'reject'
                 ? `Xác nhận từ chối yêu cầu đặt bàn của ${selected.contactName} (${selected.partySize} khách)?`
                 : `Xác nhận hủy đặt bàn của ${selected.contactName} lúc ${formatReservationWindow(selected.startAt, selected.endAt)}?`}
             </p>
@@ -270,19 +263,25 @@ export function ReservationDetails({
               </button>
               <button
                 type="button"
-                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-                disabled={busy}
+                className={confirmAction === 'confirm' ? 'btn-primary' : 'rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50'}
+                disabled={busy || (confirmAction === 'cancel' ? !allowModifyConfirmed : !allowConfirmOrReject)}
                 onClick={() => {
+                  if (sending.current || busy || (confirmAction === 'cancel' ? !allowModifyConfirmed : !allowConfirmOrReject)) return
+                  sending.current = true
                   const mutation =
-                    confirmAction === 'reject'
+                    confirmAction === 'confirm'
+                      ? confirm.mutateAsync({ reservationId: selected.reservationId })
+                      : confirmAction === 'reject'
                       ? reject.mutateAsync(selected.reservationId)
                       : cancel.mutateAsync(selected.reservationId)
-                  void mutation.then(() => setConfirmAction(null)).catch(() => {})
+                  void mutation.then(() => setConfirmAction(null)).catch(() => {}).finally(() => { sending.current = false })
                 }}
               >
                 {busy
                   ? 'Đang xử lý…'
-                  : confirmAction === 'reject'
+                  : confirmAction === 'confirm'
+                    ? 'Xác nhận đặt bàn'
+                    : confirmAction === 'reject'
                     ? 'Xác nhận từ chối'
                     : 'Xác nhận hủy'}
               </button>

@@ -19,7 +19,7 @@ export function CashierReservationsPage() {
     return () => window.clearInterval(timer)
   }, [])
 
-  const { list, areas, confirm, reject, update, checkIn, cancel } =
+  const { list, confirm, reject, update, checkIn, cancel } =
     useCashierReservations(
       restaurantId,
       user?.userId ?? '',
@@ -70,9 +70,8 @@ export function CashierReservationsPage() {
             onSelect={setSelectedId}
           />
           <ReservationDetails
+            key={selected?.reservationId}
             selected={selected}
-            areas={areas.data ?? []}
-            areasError={areas.isError ? areas.error : undefined}
             nowMs={nowMs}
             listHasError={list.isError}
             confirm={confirm}
