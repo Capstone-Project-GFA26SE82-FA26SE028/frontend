@@ -30,7 +30,10 @@ const input =
 const table =
   'w-full text-left text-sm [&_th]:bg-slate-50 [&_td]:border-t [&_td]:border-slate-100 [&_th]:p-3 [&_td]:p-3'
 function amount(value: Totals['collections']) {
-  return money.format(value.amount ?? value.knownAmount)
+  const formatted = money.format(value.amount ?? value.knownAmount)
+  return value.amount == null || value.isComplete === false
+    ? `Chưa đủ (${formatted} đã ghi nhận)`
+    : formatted
 }
 function errorText(error: unknown) {
   if (isAxiosError(error) && error.response?.data?.message)
@@ -113,13 +116,15 @@ function ReportWorkspace({
       shift: read('shift') || 'all',
     })
   }
-  const warnings = [
-    ...new Set(
-      [...(sales.data?.warnings || []), ...(dishes.data?.warnings || [])].map(
-        (w) => w.message,
-      ),
-    ),
-  ]
+  const reportWarnings = [...(sales.data?.warnings || []), ...(dishes.data?.warnings || [])]
+  const informationCodes = new Set([
+    'DishContributionBeforeRefunds',
+    'ExclusiveChannelFilter',
+    'PendingDishesExcluded',
+  ])
+  const warnings = [...new Set(reportWarnings
+    .filter((warning) => !informationCodes.has(warning.code))
+    .map((warning) => warning.message))]
   return (
     <>
       <PageHeading
@@ -242,6 +247,9 @@ function ReportWorkspace({
           ))}
         </ul>
       )}
+      {(sales.data?.isComplete === false || dishes.data?.isComplete === false || dishes.data?.quantityComplete === false) && (
+        <p role="status" className="mb-4 text-sm text-amber-900">Báo cáo chưa đầy đủ dữ liệu.</p>
+      )}
       {sales.data && (
         <>
           <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -259,8 +267,9 @@ function ReportWorkspace({
               <div className="mb-5 inline-flex rounded-2xl bg-amber-50 p-3 text-amber-700"><Icon name="receipt" size={21} /></div>
               <p className="text-sm text-slate-500">Đơn đã thanh toán</p>
               <strong className="mt-2 block text-2xl font-bold">
-                {sales.data.totals.paidOrders.count ??
-                  `Chưa đủ (${sales.data.totals.paidOrders.knownCount} đã ghi nhận)`}
+                {sales.data.totals.paidOrders.count == null || sales.data.totals.paidOrders.isComplete === false
+                  ? `Chưa đủ (${sales.data.totals.paidOrders.count ?? sales.data.totals.paidOrders.knownCount} đã ghi nhận)`
+                  : sales.data.totals.paidOrders.count}
               </strong>
               <p className="mt-2 text-xs text-slate-500">Giao dịch được ghi nhận trong kỳ</p>
             </article>
@@ -338,8 +347,9 @@ function ReportWorkspace({
                   <tr key={item.itemId}>
                     <td>{item.names.join(' / ') || 'Món chưa có tên'}</td>
                     <td>
-                      {item.quantity.quantity ??
-                        `Chưa đủ (${item.quantity.knownQuantity})`}
+                      {item.quantity.quantity == null || item.quantity.isComplete === false
+                        ? `Chưa đủ (${item.quantity.quantity ?? item.quantity.knownQuantity})`
+                        : item.quantity.quantity}
                     </td>
                     <td>{amount(item.grossSales)}</td>
                     <td>{amount(item.discounts)}</td>
@@ -348,8 +358,8 @@ function ReportWorkspace({
                     <td>{amount(item.grossProfit)}</td>
                     <td>
                       {item.contributionMarginPercent == null
-                        ? 'Chưa đủ'
-                        : item.contributionMarginPercent + '%'}
+                        ? '—'
+                        : `${item.contributionMarginPercent.toFixed(2)}%`}
                     </td>
                   </tr>
                 ))}
