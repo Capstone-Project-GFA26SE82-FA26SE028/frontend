@@ -1,7 +1,7 @@
 import { TableCard } from './TableCard'
 import { Icon } from '../../../../components/Icon/Icon'
 import type { Table, TableMode } from '../types/types'
-import type { Area } from '../../areas/types/types'
+import type { Area } from '../../../admin/areas/types/types'
 export function TablesByArea({
   tables,
   areas,

@@ -23,14 +23,4 @@ export const adminNavigation: StaffNavigationGroup[] = [
       },
     ],
   },
-  {
-    title: 'HỆ THỐNG',
-    items: [
-      {
-        to: '/admin/health',
-        label: 'Giám sát hệ thống',
-        icon: 'activity',
-      },
-    ],
-  },
 ]

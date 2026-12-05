@@ -1,36 +1,23 @@
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Badge } from '../../../../components/Badge/Badge'
 import { Icon } from '../../../../components/Icon/Icon'
 import { formatCurrency } from '../../../../utils/currency'
-import { getLoyaltyMembers, loyaltyError } from '../api/loyaltyApi'
+import { loyaltyMembersError } from '../api/loyaltyMembersApi'
+import { useLoyaltyMembers } from '../hooks/useLoyaltyMembers'
 
-const pageSize = 15
 const pointsFmt = new Intl.NumberFormat('vi-VN')
-const tierTone = (code: string) =>
-  ({ BRONZE: 'bronze', SILVER: 'silver', GOLD: 'gold' } as const)[
-    code.trim().toUpperCase() as 'BRONZE' | 'SILVER' | 'GOLD'
-  ] || 'green'
+function tierTone(code: string) {
+  const tierCode = code.trim().toUpperCase()
 
-export function LoyaltyMembersPanel({ restaurantId }: { restaurantId: string }) {
-  const [draftSearch, setDraftSearch] = useState('')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  if (tierCode === 'BRONZE') return 'bronze'
+  if (tierCode === 'SILVER') return 'silver'
+  if (tierCode === 'GOLD') return 'gold'
+  if (tierCode === 'DIAMOND') return 'diamond'
 
-  const members = useQuery({
-    queryKey: ['loyalty-members', restaurantId, page, pageSize, search],
-    enabled: !!restaurantId,
-    queryFn: ({ signal }) => getLoyaltyMembers(restaurantId, page, pageSize, search, signal),
-    placeholderData: (previous) => previous,
-  })
+  return 'green'
+}
 
-  const totalCount = members.data?.totalCount ?? 0
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
-
-  function applySearch(next: string) {
-    setSearch(next.trim())
-    setPage(1)
-  }
+export function LoyaltyMembersList({ restaurantId }: { restaurantId: string }) {
+  const { draftSearch, setDraftSearch, search, page, setPage, members, totalCount, totalPages, applySearch } = useLoyaltyMembers(restaurantId)
 
   return (
     <section aria-label="Danh sách thành viên tích điểm" className="space-y-4">
@@ -86,7 +73,7 @@ export function LoyaltyMembersPanel({ restaurantId }: { restaurantId: string }) 
         </p>
       ) : members.isError ? (
         <div role="alert" className="rounded-xl border border-rose-100 bg-rose-50 p-4 text-sm text-rose-800">
-          {loyaltyError(members.error)}
+          {loyaltyMembersError(members.error)}
           <button type="button" className="ml-3 font-semibold underline" onClick={() => void members.refetch()}>
             Thử lại
           </button>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
 import { getTable } from '../api/tableApi'
-import { getArea } from '../../areas/api/areaApi'
+import { getArea } from '../../../admin/areas/api/areaApi'
 import { useAppSelector } from '../../../../app/hooks'
 import { getCurrentQr, issueTableQr, getQrImage } from '../api/tableQrApi'
 export function useTableQr(tableId: string) {

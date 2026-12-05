@@ -7,9 +7,9 @@ import {
   updateTable,
   type TableAction,
 } from '../api/tableApi'
-import { getAreas } from '../../areas/api/areaApi'
+import { getAreas } from '../../../admin/areas/api/areaApi'
 import { useAppSelector } from '../../../../app/hooks'
-import type { Area } from '../../areas/types/types'
+import type { Area } from '../../../admin/areas/types/types'
 import type { TableMode } from '../types/types'
 export function useTables() {
   const user = useAppSelector((state) => state.auth.session?.user)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Area } from '../../areas/types/types'
+import type { Area } from '../../../admin/areas/types/types'
 import type { Table } from '../types/types'
 
 import { Field } from '../../../../components/Field/Field'

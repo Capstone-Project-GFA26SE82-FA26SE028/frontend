@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Icon } from '../../../../components/Icon/Icon'
-import type { LoyaltyPolicy, PolicyInput } from '../api/loyaltyApi'
+import type { LoyaltyPolicy, PolicyInput } from '../types/loyaltySettings'
 
 export function PolicyForm({ policy, pending, onSave }: {
   policy: LoyaltyPolicy
