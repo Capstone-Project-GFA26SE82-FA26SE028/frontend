@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { axiosClient } from '../../../../api/axiosClient'
 import {
   conversionSchema,
+  estimatedCostSchema,
   recipeSchema,
   unitSchema,
 } from '../schemas/ingredientSchema'
@@ -34,3 +35,9 @@ export const getConversions = (ingredientId: string, signal?: AbortSignal) =>
   )
 export const getRecipes = (itemId: string, signal?: AbortSignal) =>
   getResult(`/items/${itemId}/recipes`, z.array(recipeSchema), signal)
+export const getEstimatedItemCost = (itemId: string, signal?: AbortSignal) =>
+  getResult(
+    `/items/${itemId}/recipes/active/estimated-cost`,
+    estimatedCostSchema,
+    signal,
+  )
