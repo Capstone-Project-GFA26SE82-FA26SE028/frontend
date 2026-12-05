@@ -36,9 +36,11 @@ export function BillSummary({
               <tr key={line.billLineId}>
                 <td className="py-2.5">
                   <p className="wrap-anywhere font-medium">{line.item.name}</p>
-                  <p data-receipt-hide className="mt-1 text-xs text-slate-500">
-                    {money.format(line.unitPriceSnapshot)}
-                  </p>
+                  {line.item.options?.map((option) => (
+                    <p key={option.optionId} className="mt-1 wrap-anywhere text-xs text-slate-500">
+                      {option.name} × {option.quantity}
+                    </p>
+                  ))}
                 </td>
                 <td className="px-2 text-center tabular-nums">
                   {line.quantity}
