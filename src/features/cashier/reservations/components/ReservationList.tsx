@@ -17,9 +17,9 @@ const statusTabs: ReadonlyArray<{
   status: ReservationFilterStatus
   label: string
 }> = [
-  { status: 'Pending', label: 'Chờ xác nhận' },
+  { status: 'Pending', label: 'Chờ duyệt' },
   { status: 'Confirmed', label: 'Đã xác nhận' },
-  { status: 'CheckedIn', label: 'Đã nhận bàn' },
+  { status: 'CheckedIn', label: 'Khách đã đến' },
   { status: 'All', label: 'Tất cả' },
 ]
 

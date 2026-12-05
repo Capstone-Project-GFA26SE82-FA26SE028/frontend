@@ -6,8 +6,6 @@ import {
   checkInReservation,
   confirmReservation,
   getCashierReservations,
-  getReservationAreas,
-  getReservationAvailability,
   rejectReservation,
   updateReservation,
 } from '../api/cashierReservationApi'
@@ -45,32 +43,19 @@ export function useCashierReservations(
     refetchInterval: 60_000,
   })
 
-  const areas = useQuery({
-    queryKey: ['cashier', 'reservation-areas', restaurantId],
-    queryFn: ({ signal }) => getReservationAreas(restaurantId, signal),
-    enabled: !!restaurantId,
-    retry: false,
-    staleTime: 60_000,
-  })
-
   const invalidateAll = () => {
     void queryClient.invalidateQueries({ queryKey: baseKey })
-    void queryClient.invalidateQueries({
-      queryKey: ['cashier', 'reservation-availability', restaurantId],
-    })
   }
 
   const confirm = useMutation({
     mutationFn: ({
       reservationId,
-      tableIds,
     }: {
       reservationId: string
-      tableIds: string[]
-    }) => confirmReservation(reservationId, tableIds),
+    }) => confirmReservation(reservationId),
     onSuccess: (updated) => {
       toast.success(
-        `Đã xác nhận đặt bàn cho ${updated.contactName} (${updated.assignedTableCodes.join(', ')}).`,
+        `Đã xác nhận đặt bàn cho ${updated.contactName}.`,
       )
     },
     onError: (error) => {
@@ -94,12 +79,10 @@ export function useCashierReservations(
     mutationFn: ({
       reservationId,
       startAt,
-      tableIds,
     }: {
       reservationId: string
       startAt: string
-      tableIds: string[]
-    }) => updateReservation(reservationId, { startAt, tableIds }),
+    }) => updateReservation(reservationId, { startAt }),
     onSuccess: (updated) => {
       toast.success(`Đã cập nhật lịch đặt bàn của ${updated.contactName}.`)
     },
@@ -112,7 +95,7 @@ export function useCashierReservations(
   const checkIn = useMutation({
     mutationFn: (reservationId: string) => checkInReservation(reservationId),
     onSuccess: (updated) => {
-      toast.success(`Khách ${updated.contactName} đã nhận bàn.`)
+      toast.success(`Đã ghi nhận khách ${updated.contactName} đến nhà hàng.`)
     },
     onError: (error) => {
       toast.error(cashShiftError(error))
@@ -133,37 +116,10 @@ export function useCashierReservations(
 
   return {
     list,
-    areas,
     confirm,
     reject,
     update,
     checkIn,
     cancel,
   }
-}
-
-export function useReservationAvailability(
-  restaurantId: string,
-  areaId: string,
-  partySize: number,
-  startAt: string,
-  enabled: boolean,
-) {
-  return useQuery({
-    queryKey: [
-      'cashier',
-      'reservation-availability',
-      restaurantId,
-      areaId,
-      partySize,
-      startAt,
-    ],
-    queryFn: ({ signal }) =>
-      getReservationAvailability(
-        { restaurantId, areaId, partySize, startAt },
-        signal,
-      ),
-    enabled: enabled && !!restaurantId && !!areaId && partySize > 0 && !!startAt,
-    retry: false,
-  })
 }

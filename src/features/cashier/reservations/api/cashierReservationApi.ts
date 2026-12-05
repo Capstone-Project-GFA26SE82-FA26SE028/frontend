@@ -1,8 +1,6 @@
 import { axiosClient } from '../../../../api/axiosClient'
 import type {
   CashierReservation,
-  ReservationAreaOption,
-  ReservationAvailability,
   ReservationFilterStatus,
   ReservationPageResult,
 } from '../types/types'
@@ -43,60 +41,11 @@ export async function getCashierReservations(
   return unwrap(data, 'Không thể tải danh sách đặt bàn.')
 }
 
-export async function getReservationAreas(
-  restaurantId: string,
-  signal?: AbortSignal,
-): Promise<ReservationAreaOption[]> {
-  const map = new Map<string, string>()
-
-  for (let page = 1; ; page++) {
-    const { data } = await axiosClient.get<
-      ApiResponse<{
-        items: Array<{ areaId: string; areaName: string }>
-        totalCount: number
-        pageSize: number
-      }>
-    >('/tables/service', {
-      params: { restaurantId, page, pageSize: 100 },
-      signal,
-    })
-    const result = unwrap(data, 'Không thể tải danh sách khu vực bàn.')
-    for (const item of result.items) {
-      if (item.areaId && !map.has(item.areaId)) {
-        map.set(item.areaId, item.areaName)
-      }
-    }
-    if (!result.items.length || page * result.pageSize >= result.totalCount) {
-      return [...map.entries()]
-        .map(([areaId, areaName]) => ({ areaId, areaName }))
-        .sort((a, b) => a.areaName.localeCompare(b.areaName, 'vi'))
-    }
-  }
-}
-
-export async function getReservationAvailability(
-  params: {
-    restaurantId: string
-    areaId: string
-    partySize: number
-    startAt: string
-  },
-  signal?: AbortSignal,
-): Promise<ReservationAvailability> {
-  const { data } = await axiosClient.get<ApiResponse<ReservationAvailability>>(
-    '/reservations/availability',
-    { params, signal },
-  )
-  return unwrap(data, 'Không thể kiểm tra tình trạng bàn trống.')
-}
-
 export async function confirmReservation(
   reservationId: string,
-  tableIds: string[],
 ): Promise<CashierReservation> {
   const { data } = await axiosClient.post<ApiResponse<CashierReservation>>(
     `/reservations/${reservationId}/confirm`,
-    { tableIds },
   )
   return unwrap(data, 'Không thể xác nhận đặt bàn.')
 }
@@ -112,7 +61,7 @@ export async function rejectReservation(
 
 export async function updateReservation(
   reservationId: string,
-  payload: { startAt: string; tableIds: string[] },
+  payload: { startAt: string },
 ): Promise<CashierReservation> {
   const { data } = await axiosClient.put<ApiResponse<CashierReservation>>(
     `/reservations/${reservationId}`,

@@ -40,37 +40,6 @@ export type ReservationPageResult = {
   pageSize: number
 }
 
-export type ReservationAreaOption = {
-  areaId: string
-  areaName: string
-}
-
-export type ReservationTableAvailability = {
-  tableId: string
-  tableCode: string
-  capacity: number
-  cleaningStatus: string
-  isScheduleAvailable: boolean
-  reasons: string[]
-}
-
-export type ReservationAvailability = {
-  restaurantId: string
-  areaId: string
-  partySize: number
-  evaluatedAt: string
-  startAt: string
-  endAt: string
-  holdStartsAt: string
-  holdUntil: string
-  blockedUntil: string
-  availableCapacity: number
-  hasEnoughCapacity: boolean
-  requiresStaffLayoutReview: boolean
-  reasons: string[]
-  tables: ReservationTableAvailability[]
-}
-
 export type ReservationFilterStatus =
   | 'Pending'
   | 'Confirmed'
