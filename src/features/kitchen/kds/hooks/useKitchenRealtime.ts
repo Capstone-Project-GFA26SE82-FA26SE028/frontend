@@ -94,6 +94,10 @@ export function useKitchenRealtime() {
       void queryClient.invalidateQueries({ queryKey: ['manager-reports'] })
     }
 
+    const invalidateManagerPayments = () => {
+      void queryClient.invalidateQueries({ queryKey: ['manager-payments'] })
+    }
+
     connection.on('MenuUpdated', (payload: { restaurantId?: string }) => {
       if (
         disposed ||
@@ -168,6 +172,7 @@ export function useKitchenRealtime() {
         if (payload.scope === 'cash-collection') {
           invalidateManagerOperations()
           invalidateManagerReports()
+          invalidateManagerPayments()
         }
       })
 
@@ -183,11 +188,13 @@ export function useKitchenRealtime() {
           invalidateManagerStaffActivity()
           invalidateManagerOperations()
           invalidateManagerReports()
+          invalidateManagerPayments()
           return
         }
         if (payload.scope === 'takeaway') {
           invalidateManagerOperations()
           invalidateManagerReports()
+          invalidateManagerPayments()
           return
         }
         if (payload.scope === 'shifts') {
@@ -353,6 +360,7 @@ export function useKitchenRealtime() {
         invalidateManagerMenu()
         invalidateManagerStaffActivity()
         invalidateManagerReports()
+        invalidateManagerPayments()
         void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
         void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
       }
