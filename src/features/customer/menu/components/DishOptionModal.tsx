@@ -80,7 +80,7 @@ function DishOptionsForm({
 }) {
   const [quantity, setQuantity] = useState(1)
   const [note, setNote] = useState('')
-  const [selected, setSelected] = useState<Record<string, string[]>>({})
+  const [selected, setSelected] = useState<Record<string, number>>({})
   const [error, setError] = useState('')
   const cart = useCustomerCart()
   const cartProblem = cart.cart.isError
@@ -89,17 +89,21 @@ function DishOptionsForm({
       ? cart.mutation.error
       : null
   const displayedError = cartProblem ? cartError(cartProblem) : error
-  const selectedOptions = dish.optionGroups.flatMap((g) =>
-    g.options.filter((o) =>
-      (selected[g.optionGroupId] || []).includes(o.optionId),
-    ),
+  const selectedOptions = dish.optionGroups.flatMap((group) =>
+    group.options
+      .map((option) => ({ ...option, quantity: selected[option.optionId] ?? 0 }))
+      .filter((option) => option.quantity > 0),
   )
   const unitPrice =
     (dish.price ?? 0) +
-    selectedOptions.reduce((sum, o) => sum + o.extraPrice, 0)
-  const invalidGroup = dish.optionGroups.find((g) => {
-    const count = (selected[g.optionGroupId] || []).length
-    return count < g.minSelection || count > g.maxSelection
+    selectedOptions.reduce((sum, option) => sum + option.extraPrice * option.quantity, 0)
+  const invalidGroup = dish.optionGroups.find((group) => {
+    const count = group.options.reduce(
+      (sum, option) => sum + (selected[option.optionId] ?? 0),
+      0,
+    )
+    return count < group.minSelection || count > group.maxSelection ||
+      group.options.some((option) => !option.canSelect && selected[option.optionId] > 0)
   })
   const available = dish.canOrder && dish.price !== null
   async function add() {
@@ -124,7 +128,7 @@ function DishOptionsForm({
           note: note.trim() || null,
           options: selectedOptions.map((option) => ({
             optionId: option.optionId,
-            quantity: 1,
+            quantity: option.quantity,
           })),
         },
       })
@@ -168,55 +172,68 @@ function DishOptionsForm({
             <legend className="font-semibold">{g.optionGroupName}</legend>
             <div className="mt-3 space-y-2">
               {g.options.map((o) => {
-                const chosen = selected[g.optionGroupId] || []
-                const checked = chosen.includes(o.optionId)
+                const count = selected[o.optionId] ?? 0
+                const total = g.options.reduce(
+                  (sum, option) => sum + (selected[option.optionId] ?? 0),
+                  0,
+                )
+                function changeCount(quantity: number) {
+                  setError('')
+                  setSelected((previous) => ({ ...previous, [o.optionId]: quantity }))
+                }
                 return (
-                  <label
+                  <div
                     key={o.optionId}
-                    className={
-                      'flex items-center gap-3 rounded-xl border p-3 text-sm ' +
-                      (!o.canSelect
-                        ? 'opacity-45'
-                        : checked
-                          ? 'border-brand bg-mint'
-                          : 'border-stone-200')
-                    }
+                    className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm ${count ? 'border-brand bg-mint' : 'border-stone-200'}`}
                   >
-                    <input
-                      type="checkbox"
-                      className="accent-brand"
-                      checked={checked}
-                      disabled={
-                        !o.canSelect ||
-                        g.maxSelection === 0 ||
-                        (!checked &&
-                          g.maxSelection > 1 &&
-                          chosen.length >= g.maxSelection)
-                      }
-                      onChange={() => {
-                        setError('')
-                        setSelected((prev) => ({
-                          ...prev,
-                          [g.optionGroupId]: checked
-                            ? chosen.filter((id) => id !== o.optionId)
-                            : g.maxSelection === 1
-                              ? [o.optionId]
-                              : [...chosen, o.optionId],
-                        }))
-                      }}
-                    />
-                    <span className="flex-1">
+                    {g.maxSelection === 1 && count <= 1 && (
+                      <input
+                        type="checkbox"
+                        aria-label={o.optionName}
+                        className="accent-brand"
+                        checked={count > 0}
+                        disabled={!o.canSelect && count === 0}
+                        onChange={() => {
+                          if (count) return changeCount(0)
+                          setError('')
+                          const cleared = Object.fromEntries(
+                            g.options.map((option) => [option.optionId, 0]),
+                          )
+                          setSelected((previous) => ({ ...previous, ...cleared, [o.optionId]: 1 }))
+                        }}
+                      />
+                    )}
+                    <span className="min-w-0 flex-1">
                       {o.optionName}
-                      {!o.canSelect && (
-                        <span className="ml-2 text-xs">Không khả dụng</span>
-                      )}
+                      {!o.canSelect && <span className="block text-xs text-muted">Không khả dụng</span>}
                     </span>
-                    <span>
-                      {o.extraPrice > 0
-                        ? '+' + formatCurrency(o.extraPrice)
-                        : 'Đã bao gồm'}
+                    <span className="shrink-0">
+                      {o.extraPrice > 0 ? '+' + formatCurrency(o.extraPrice) : 'Đã bao gồm'}
                     </span>
-                  </label>
+                    {(g.maxSelection !== 1 || count > 1) && (
+                      <div className="ml-auto flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={`Giảm ${o.optionName}`}
+                          disabled={count === 0}
+                          onClick={() => changeCount(count - 1)}
+                          className="size-9 rounded-lg hover:bg-emerald-50 disabled:opacity-30"
+                        >
+                          −
+                        </button>
+                        <span className="min-w-5 text-center tabular-nums">{count}</span>
+                        <button
+                          type="button"
+                          aria-label={`Tăng ${o.optionName}`}
+                          disabled={!o.canSelect || total >= g.maxSelection || count >= 1000}
+                          onClick={() => changeCount(count + 1)}
+                          className="size-9 rounded-lg hover:bg-emerald-50 disabled:opacity-30"
+                        >
+                          +
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )
               })}
             </div>

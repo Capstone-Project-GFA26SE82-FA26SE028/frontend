@@ -9,7 +9,7 @@ export const phoneEntrySchema = z.object({
         .string()
         .regex(
           /^(\d{3}|0\d{9})$/,
-          'Enter a 3-digit code or a 10-digit phone number starting with 0.',
+          'Vui lòng nhập mã bàn 3 số hoặc số điện thoại 10 số bắt đầu bằng 0.',
         ),
     ),
 })

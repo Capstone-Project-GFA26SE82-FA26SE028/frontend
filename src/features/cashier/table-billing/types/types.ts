@@ -38,7 +38,10 @@ export type CashierBill = {
   warnings: string[]
   items: {
     billLineId: string
-    item: { name: string }
+    item: {
+      name: string
+      options?: { optionId: string; name: string; quantity: number }[]
+    }
     quantity: number
     unitPriceSnapshot: number
     lineTotal: number

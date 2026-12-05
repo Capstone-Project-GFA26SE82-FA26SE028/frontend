@@ -28,7 +28,7 @@ export function PhoneEntryForm({
       className="mt-7 space-y-3"
     >
       <label className="block text-sm font-semibold" htmlFor="entry-phone">
-        Số điện thoại hoặc 3 số cuối
+        Số điện thoại hoặc mã bàn 3 số
       </label>
       <input
         {...register('phone')}
@@ -43,11 +43,15 @@ export function PhoneEntryForm({
         aria-invalid={!!errors.phone}
         aria-describedby="entry-phone-help"
       />
+      <p id="entry-phone-help" className="text-xs leading-5 text-slate-600">
+        Nhập đủ số điện thoại để tích điểm sau khi thanh toán. Mã bàn 3 số
+        chỉ dùng để vào bàn.
+      </p>
       <details className="text-xs text-slate-500">
         <summary className="w-fit cursor-pointer py-1 text-emerald-700">
           Hướng dẫn
         </summary>
-        <p id="entry-phone-help" className="mt-2 leading-5">
+        <p className="mt-2 leading-5">
           Người vào bàn đầu tiên nhập số điện thoại hoặc chọn mã gồm 3 chữ số.
           Nếu nhập số điện thoại, 3 số cuối sẽ là mã bàn. Những người cùng bàn
           nhập mã này để tham gia. Liên hệ nhân viên nếu cần hỗ trợ.
