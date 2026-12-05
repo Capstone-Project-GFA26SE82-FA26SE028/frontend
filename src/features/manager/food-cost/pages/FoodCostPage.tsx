@@ -15,6 +15,9 @@ import { activeRecipe } from '../utils/recipe'
 
 const qtyFmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 })
 const pctFmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 })
+const unitCostFmt = new Intl.NumberFormat('vi-VN', {
+  style: 'currency', currency: 'VND', maximumFractionDigits: 4,
+})
 
 export function FoodCostPage() {
   const [params, setParams] = useSearchParams()
@@ -36,7 +39,7 @@ export function FoodCostPage() {
   })
   const missingLines = ingredientList.filter((line) => {
     const costLine = costByIngredient.get(line.ingredientRef)
-    return !costLine || costLine.weightedUnitCost == null
+    return !costLine || costLine.estimatedCost == null
   })
   const partialTotal = pricedLines.reduce((sum, line) => {
     const cost = costByIngredient.get(line.ingredientRef)?.estimatedCost ?? 0
@@ -58,9 +61,17 @@ export function FoodCostPage() {
       <PageHeading
         eyebrow="Nguyên liệu và giá vốn"
         title="Giá vốn món ăn"
-        description="Tính giá vốn ước tính cho một phần món ăn dựa trên công thức hiệu lực và đơn giá bình quân trong kho."
+        description="Xem tiền nguyên liệu cần để làm một phần món ăn và so sánh với giá bán cho khách."
       />
       <IngredientTabs />
+      <Panel className="mb-5 border-emerald-100 bg-emerald-50/50 p-5">
+        <h2 className="font-semibold text-emerald-900">Giá vốn món ăn là gì?</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-700">
+          Là tổng tiền nguyên liệu để làm <strong>một phần món ăn</strong>, ước tính theo công thức và giá nhập bình quân của các lô còn sử dụng được trong kho.
+          {' '}<strong>Giá bán</strong> là số tiền khách trả cho món đó.
+        </p>
+        <p className="mt-2 text-xs leading-5 text-slate-500">Ví dụ: nguyên liệu hết 10.000 đ, bán cho khách 28.000 đ thì giá vốn là 10.000 đ/phần. Chưa bao gồm nhân công, điện nước và các chi phí vận hành khác.</p>
+      </Panel>
       <Panel className="mb-5 p-4">
         <QueryState
           pending={items.isPending}
@@ -105,35 +116,34 @@ export function FoodCostPage() {
         >
           <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Panel className="p-5">
-              <p className="text-sm text-slate-500">Giá vốn / phần</p>
+              <p className="text-sm text-slate-500">Giá vốn của 1 phần món ăn</p>
               <p className={`mt-2 text-2xl font-bold ${portionCost != null ? 'text-emerald-800' : 'text-slate-700'}`}>
                 {portionCost != null
                   ? formatCurrency(portionCost)
-                  : pricedLines.length > 0
-                    ? `~${formatCurrency(partialTotal)}`
-                    : 'Chưa có dữ liệu'}
+                  : 'Chưa tính được'}
               </p>
               <p className={`mt-2 text-xs ${portionCost != null ? 'text-emerald-700' : 'text-amber-700'}`}>
                 {!recipe
                   ? 'Cần có một công thức đang hiệu lực'
                   : estimated.isError
-                    ? 'Không tải được đơn giá từ kho'
+                    ? 'Không tải được chi phí nguyên liệu. Hãy thử lại bên dưới.'
                     : portionCost != null
-                      ? 'Đủ đơn giá bình quân tất cả nguyên liệu'
-                      : `Còn thiếu đơn giá của ${missingLines.length}/${ingredientList.length} nguyên liệu`}
+                      ? 'Tiền nguyên liệu ước tính để làm 1 phần món này'
+                      : `Thiếu chi phí của ${missingLines.length}/${ingredientList.length} nguyên liệu trong công thức`}
               </p>
             </Panel>
 
             <Panel className="p-5">
-              <p className="text-sm text-slate-500">Giá bán (Tại bàn)</p>
+              <p className="text-sm text-slate-500">Giá bán cho khách / phần (tại bàn)</p>
               <p className="mt-2 text-2xl font-bold text-slate-800">
-                {sellingPrice != null ? formatCurrency(sellingPrice) : 'Chưa thiết lập'}
+                {priceQuery.isPending ? 'Đang tải…' : priceQuery.isError ? 'Không tải được' : sellingPrice != null ? formatCurrency(sellingPrice) : 'Chưa thiết lập'}
               </p>
               <p className="mt-2 text-xs text-slate-500">
                 {foodCostPercent != null && grossMargin != null
-                  ? `Giá vốn chiếm ${pctFmt.format(foodCostPercent)}% · Lãi gộp ${formatCurrency(grossMargin)}`
-                  : 'Dùng để đối chiếu tỷ lệ giá vốn / giá bán'}
+                  ? `Nguyên liệu chiếm ${pctFmt.format(foodCostPercent)}% giá bán · Chênh lệch ${formatCurrency(grossMargin)}`
+                  : 'Số tiền khách trả cho 1 phần món này'}
               </p>
+              {priceQuery.isError && <button className="mt-2 text-xs font-semibold text-emerald-700 underline" onClick={() => void priceQuery.refetch()}>Tải lại giá bán</button>}
             </Panel>
 
             <Panel className="p-5">
@@ -149,12 +159,12 @@ export function FoodCostPage() {
             </Panel>
 
             <Panel className="p-5">
-              <p className="text-sm text-slate-500">Độ phủ đơn giá kho</p>
+              <p className="text-sm text-slate-500">Nguyên liệu đã tính được chi phí</p>
               <p className="mt-2 text-2xl font-bold">
-                {recipe ? `${pricedLines.length} / ${ingredientList.length}` : '—'}
+                {recipe && !estimated.isError ? `${pricedLines.length} / ${ingredientList.length}` : '—'}
               </p>
               <p className="mt-2 text-xs text-slate-400">
-                Nguyên liệu có đơn giá bình quân hợp lệ
+                {estimated.isError ? 'Chưa kiểm tra được giá nhập trong kho' : 'Cần đủ chi phí của tất cả nguyên liệu để tính giá vốn món'}
               </p>
             </Panel>
           </div>
@@ -185,14 +195,18 @@ export function FoodCostPage() {
               role="status"
               className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"
             >
-              Giá vốn ước tính được tính từ định mức công thức hiện hành nhân với đơn giá bình quân gia quyền của tồn kho khả dụng.
+              Làm 1 phần món này cần khoảng <strong>{formatCurrency(portionCost!)}</strong> tiền nguyên liệu. Số tiền được tính bằng cách cộng chi phí của từng nguyên liệu trong bảng bên dưới. Chênh lệch với giá bán chưa trừ chi phí vận hành.
             </div>
           ) : (
             <div
               role="status"
               className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"
             >
-              Chưa đủ đơn giá bình quân cho toàn bộ nguyên liệu ({missingLines.map((line) => ingredients.data?.find((i) => i.ingredientId === line.ingredientRef)?.ingredientName || line.ingredientRef).join(', ')}). Giá còn thiếu không được tính là 0 đ — hãy nhập phiếu nhập kho có đơn giá cho các nguyên liệu này.
+              <p className="font-semibold">Chưa đủ thông tin để tính giá vốn của món này</p>
+              <p className="mt-1">Nguyên liệu chưa tính được chi phí: <strong>{missingLines.map((line) => ingredients.data?.find((i) => i.ingredientId === line.ingredientRef)?.ingredientName || line.ingredientRef).join(', ') || 'Kiểm tra định lượng trong công thức'}.</strong></p>
+              <p className="mt-1">Có hàng trong kho chưa có nghĩa là đã có giá nhập. Hãy nhờ nhân viên kho kiểm tra các lô còn sử dụng được, thông tin giá nhập và phiếu nhập đã xác nhận; nếu nhập hàng mới, cần ghi đủ số lượng và số tiền nhập.</p>
+              <p className="mt-1">Sau khi cập nhật, bấm <strong>Tính lại</strong>. Chỉ khi đủ chi phí nguyên liệu, hệ thống mới hiển thị tổng giá vốn của món.</p>
+              <Link to="/manager/stock-history" className="mt-2 inline-block font-semibold text-amber-900 underline underline-offset-4">Kiểm tra lô hàng và giá nhập</Link>
             </div>
           )}
 
@@ -200,9 +214,9 @@ export function FoodCostPage() {
             <Panel>
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
                 <div>
-                  <h2 className="font-semibold">Chi tiết chi phí nguyên liệu</h2>
+                  <h2 className="font-semibold">Tiền nguyên liệu để làm 1 phần món ăn</h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    Chi phí từng dòng = Định mức đơn vị cơ sở × Đơn giá bình quân gia quyền từ tồn kho.
+                    Tiền của mỗi nguyên liệu = Lượng dùng cho 1 phần × Giá nhập bình quân. Cộng các dòng để ra giá vốn món ăn.
                   </p>
                 </div>
                 <button
@@ -219,10 +233,10 @@ export function FoodCostPage() {
                   <thead className="bg-slate-50">
                     <tr>
                       <th>Nguyên liệu</th>
-                      <th>Định mức / phần</th>
-                      <th>Tồn khả dụng</th>
-                      <th>Đơn giá bình quân</th>
-                      <th className="text-right">Chi phí nguyên liệu</th>
+                      <th>Lượng dùng / phần</th>
+                      <th>Lượng còn dùng được trong kho</th>
+                      <th>Giá nhập bình quân / đơn vị</th>
+                      <th className="text-right">Tiền nguyên liệu / phần</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -256,8 +270,8 @@ export function FoodCostPage() {
                           </td>
                           <td className={costLine?.weightedUnitCost != null ? 'tabular-nums text-slate-700' : 'text-amber-700'}>
                             {costLine?.weightedUnitCost != null
-                              ? `${formatCurrency(costLine.weightedUnitCost)}${unit ? ` / ${unit}` : ''}`
-                              : 'Chưa có dữ liệu'}
+                              ? `${unitCostFmt.format(costLine.weightedUnitCost)}${unit ? ` / ${unit}` : ''}`
+                              : estimated.isError ? 'Không tải được giá nhập' : 'Chưa xác định được giá nhập'}
                           </td>
                           <td className={`text-right font-medium tabular-nums ${costLine?.estimatedCost != null ? 'text-slate-800' : 'text-slate-400'}`}>
                             {costLine?.estimatedCost != null ? formatCurrency(costLine.estimatedCost) : '—'}
@@ -272,7 +286,7 @@ export function FoodCostPage() {
                         <td colSpan={4} className="font-semibold text-slate-700">
                           {portionCost != null
                             ? 'Tổng giá vốn ước tính / phần'
-                            : 'Tổng tạm tính (chưa đủ tất cả nguyên liệu)'}
+                            : 'Mới tính được một phần chi phí — chưa phải giá vốn cả món'}
                         </td>
                         <td className="text-right text-base font-bold tabular-nums text-emerald-800">
                           {formatCurrency(portionCost ?? partialTotal)}
