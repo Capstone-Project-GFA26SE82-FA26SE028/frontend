@@ -192,7 +192,11 @@ export function BillingDetails({
             <LoyaltyPhoneForm
               key={`loyalty:${billId}`}
               billId={billId}
+              restaurantId={restaurantId}
+              shiftId={cashShiftId}
               customerRef={bill.data.customerRef}
+              subTotal={bill.data.subTotal}
+              adjustments={bill.data.adjustments}
             />
           )}
           {tab === 'incoming' && bill.data.status === 'Unpaid' && (

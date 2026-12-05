@@ -99,3 +99,16 @@ export type BillPayOsPayment = {
   isVerifiedZero: boolean
   linkDetailsAvailable: boolean
 }
+
+export type BillLoyaltyCustomer = {
+  customerId: string
+  normalizedPhone: string
+  customerName: string
+  loyaltyTierId: string
+  loyaltyTierName: string
+  loyaltyTierCode: string
+  discountPercent: number
+  availablePoints: number
+  totalSpent: number
+  moneyPerRedeemedPoint: number
+}

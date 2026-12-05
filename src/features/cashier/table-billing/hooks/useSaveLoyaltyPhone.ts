@@ -11,6 +11,10 @@ export function useSaveLoyaltyPhone(billId: string) {
       await client.cancelQueries({ queryKey, exact: true })
       client.setQueryData(queryKey, bill)
     },
-    onSettled: () => client.invalidateQueries({ queryKey, exact: true }),
+    onSettled: () => Promise.all([
+      client.invalidateQueries({ queryKey, exact: true }),
+      client.invalidateQueries({ queryKey: ['cashier', 'bill-loyalty', billId] }),
+      client.invalidateQueries({ queryKey: ['cashier', 'billing-queue'] }),
+    ]),
   })
 }

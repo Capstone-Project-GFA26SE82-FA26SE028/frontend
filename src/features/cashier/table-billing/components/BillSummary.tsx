@@ -64,10 +64,18 @@ export function BillSummary({
           <dd>{money.format(bill.subTotal)}</dd>
         </div>
         {bill.discountAmount !== 0 && (
-          <div className="flex justify-between gap-3">
-            <dt>Giảm giá</dt>
-            <dd>{money.format(-bill.discountAmount)}</dd>
-          </div>
+          <>
+            <div className="flex justify-between gap-3">
+              <dt>Giảm giá</dt>
+              <dd>{money.format(-bill.discountAmount)}</dd>
+            </div>
+            {bill.adjustments?.map((adjustment) => (
+              <div key={adjustment.billAdjustmentId} className="flex justify-between gap-3 pl-3 text-[11px] text-slate-500">
+                <dt className="truncate">{adjustment.reason || adjustment.type}</dt>
+                <dd>{money.format(-adjustment.amount)}</dd>
+              </div>
+            ))}
+          </>
         )}
         <div className="flex justify-between gap-3">
           <dt>VAT</dt>
