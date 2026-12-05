@@ -234,12 +234,6 @@ function ReportWorkspace({
             </p>
           ),
       )}
-      {period.data && (
-        <p className="mb-4 text-sm text-slate-600">
-          Kỳ báo cáo theo múi giờ {period.data.timeZone} ·{' '}
-          {period.data.fromLocal} đến {period.data.toLocal}
-        </p>
-      )}
       {!!warnings.length && (
         <ul className="mb-4 list-disc space-y-1 rounded-xl bg-amber-50 py-3 pr-3 pl-8 text-sm text-amber-900">
           {warnings.map((w) => (
