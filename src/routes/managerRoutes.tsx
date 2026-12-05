@@ -15,7 +15,7 @@ import { StockOverviewPage } from '../features/manager/stock-overview/pages/Stoc
 import { StockHistoryPage } from '../features/manager/stock-history/pages/StockHistoryPage'
 import { StockVariancePage } from '../features/manager/stock-variance/pages/StockVariancePage'
 import { AreasPage } from '../features/admin/areas/pages/AreasPage'
-import { TablesPage } from '../features/admin/tables/pages/TablesPage'
+import { TablesPage } from '../features/manager/tables/pages/TablesPage'
 import { KitchenMonitoringPage } from '../features/manager/kitchen-monitoring/pages/KitchenMonitoringPage'
 import { StaffActivityPage } from '../features/manager/staff-activity/pages/StaffActivityPage'
 import { ProfilePage } from '../features/profile/pages/ProfilePage'

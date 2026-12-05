@@ -2,7 +2,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { tableSchema, type TableValues } from '../schemas/tableSchema'
 import type { Table } from '../types/types'
-import type { Area } from '../../areas/types/types'
+import type { Area } from '../../../admin/areas/types/types'
 
 import { Field } from '../../../../components/Field/Field'
 import { tableError } from '../api/tableApi'

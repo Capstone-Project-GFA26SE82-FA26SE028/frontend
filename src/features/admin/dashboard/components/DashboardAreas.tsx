@@ -1,13 +1,12 @@
 import { Icon } from '../../../../components/Icon/Icon'
 import type { Area } from '../../areas/types/types'
-import type { Table } from '../../tables/types/types'
 import { DashboardSection } from './DashboardSection'
 export function DashboardAreas({
   areas,
   tables,
 }: {
   areas: Area[]
-  tables: Table[]
+  tables: { areaId: string }[]
 }) {
   return (
     <DashboardSection title="Danh sách khu vực" icon="home" href="/admin/areas">

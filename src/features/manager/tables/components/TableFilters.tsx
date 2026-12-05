@@ -1,4 +1,4 @@
-import type { Area } from '../../areas/types/types'
+import type { Area } from '../../../admin/areas/types/types'
 export function TableFilters({
   search,
   areaId,

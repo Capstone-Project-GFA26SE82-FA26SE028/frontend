@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { LoyaltyPolicy, LoyaltyTier, TierInput } from '../api/loyaltyApi'
+import type { LoyaltyPolicy, LoyaltyTier, TierInput } from '../types/loyaltySettings'
 
 const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
 

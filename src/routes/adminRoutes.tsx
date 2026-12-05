@@ -1,5 +1,4 @@
 import { DashboardPage } from '../features/admin/dashboard/pages/DashboardPage'
-import { HealthPage } from '../features/admin/health/pages/HealthPage'
 import { PaymentMethodsPage } from '../features/admin/payment-methods/pages/PaymentMethodsPage'
 import { TaxFeesPage } from '../features/admin/tax-fees/pages/TaxFeesPage'
 import { RolesPage } from '../features/admin/roles/pages/RolesPage'
@@ -18,7 +17,6 @@ export const adminRoute: RouteObject = {
     { path: 'roles', element: <RolesPage /> },
     { path: 'tax-fees', element: <TaxFeesPage /> },
     { path: 'payment-methods', element: <PaymentMethodsPage /> },
-    { path: 'health', element: <HealthPage /> },
     {
       path: '*',
       element: (

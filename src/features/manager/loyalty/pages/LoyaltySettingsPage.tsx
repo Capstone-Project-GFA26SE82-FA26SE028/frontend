@@ -6,10 +6,11 @@ import { PageHeading } from '../../../../components/PageHeading/PageHeading'
 import { Icon } from '../../../../components/Icon/Icon'
 import { Badge } from '../../../../components/Badge/Badge'
 import { Modal } from '../../../../components/Modal/Modal'
-import { getPolicy, getTiers, loyaltyError, savePolicy, saveTier, type PolicyInput, type TierInput } from '../api/loyaltyApi'
+import { getPolicy, getTiers, loyaltyError, savePolicy, saveTier } from '../api/loyaltyApi'
+import type { PolicyInput, TierInput } from '../types/loyaltySettings'
 import { TierForm, type TierDraft } from '../components/TierForm'
 import { PolicyForm } from '../components/PolicyForm'
-import { LoyaltyMembersPanel } from '../components/LoyaltyMembersPanel'
+import { LoyaltyMembersList } from '../components/LoyaltyMembersList'
 
 const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
 const standardTiers = [
@@ -17,7 +18,16 @@ const standardTiers = [
   { code: 'SILVER', name: 'Thành viên Bạc' },
   { code: 'GOLD', name: 'Thành viên Vàng' },
 ]
-const tone = (code: string) => ({ BRONZE: 'bronze', SILVER: 'silver', GOLD: 'gold' } as const)[code.toUpperCase() as 'BRONZE' | 'SILVER' | 'GOLD'] || 'green'
+function tone(code: string) {
+  const tierCode = code.trim().toUpperCase()
+
+  if (tierCode === 'BRONZE') return 'bronze'
+  if (tierCode === 'SILVER') return 'silver'
+  if (tierCode === 'GOLD') return 'gold'
+  if (tierCode === 'DIAMOND') return 'diamond'
+
+  return 'green'
+}
 
 export function LoyaltySettingsPage() {
   const user = useAppSelector((state) => state.auth.session?.user)
@@ -81,7 +91,7 @@ function LoyaltySettings({ scope, restaurantId }: { scope: string; restaurantId:
             </button>
           </div>
           {tab === 'members' ? (
-            <LoyaltyMembersPanel restaurantId={restaurantId} />
+            <LoyaltyMembersList restaurantId={restaurantId} />
           ) : (
             <div className="space-y-6">
           <div className="flex items-start gap-3 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"><Icon name="shield" size={20} /><p><strong>Quy tắc xét hạng hiện tại:</strong> dựa trên tổng chi tiêu hợp lệ. Điểm quy đổi bên dưới được tính theo chính sách tích điểm đang áp dụng, khác với số dư điểm có thể dùng đổi thưởng.</p></div>
