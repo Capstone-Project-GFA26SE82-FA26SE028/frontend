@@ -38,6 +38,7 @@ export type CashierBill = {
   warnings: string[]
   items: {
     billLineId: string
+    orderItemRef?: string | null
     tableSessionRef?: string | null
     sourceTableCode?: string | null
     comboGroupRef?: string | null

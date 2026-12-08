@@ -19,6 +19,8 @@ import { CashHandoverPanel } from './CashHandoverPanel'
 import { CounterCashForm } from './CounterCashForm'
 import { JointBillDraft } from './JointBillDraft'
 import { JointBillActions } from './JointBillActions'
+import { CancelSingleBillButton } from './CancelSingleBillButton'
+import { useCancelSingleBill } from '../hooks/useCancelSingleBill'
 import type { useTableBillingList } from '../hooks/useTableBillingList'
 import type { usePrepareBill } from '../hooks/usePrepareBill'
 
@@ -45,6 +47,13 @@ export function BillingDetails({
 }) {
   const detailsRef = useRef<HTMLElement>(null)
   const queryClient = useQueryClient()
+  const { pending, cancellation } = useCancelSingleBill(restaurantId, cashShiftId, (entry, canPreview) => {
+    if (!canPreview) counter?.clearSelection(entry.tableSessionId, entry.billId)
+  })
+  const pendingForTable = counter?.sessionId ? pending[counter.sessionId] : undefined
+  const cancellationInProgress = pendingForTable && (!selected?.billId || selected.billId === pendingForTable.billId)
+    ? pendingForTable : undefined
+  const cancellationBusy = cancellation.isPending
   const jointId = selected?.jointBillId
   const joint = useQuery({
     queryKey: ['cashier', 'joint-bill', restaurantId, jointId],
@@ -140,13 +149,23 @@ export function BillingDetails({
               aria-hidden="true"
               className="size-1.5 shrink-0 rounded-full bg-current"
             />
-            {jointId && (selected.tableSessionIds?.length ?? 0) > 1 && tab === 'incoming' ? 'Hóa đơn chung' : tab === 'incoming' && selected.billId
+            {cancellationInProgress ? 'Đang hủy hóa đơn' : jointId && (selected.tableSessionIds?.length ?? 0) > 1 && tab === 'incoming' ? 'Hóa đơn chung' : tab === 'incoming' && selected.billId
               ? (selected.status === 'Prepared' ? 'Chờ giao phiếu' : 'Chờ thanh toán')
               : (STATUS_NAMES[selected.status] ?? selected.status)}
           </span>
         )}
       </header>
-      {counter?.sessionId && counter.bills.isError ? (
+      {cancellationInProgress ? (
+        <div className="space-y-3 p-5">
+          <p role="status" className="text-sm text-slate-700">
+            {cancellationBusy ? 'Đang xử lý hủy hóa đơn…' : 'Chưa xác nhận được đã giải phóng phiên. Bấm Tiếp tục hủy để kiểm tra lại.'}
+          </p>
+          {!cancellationBusy && (
+            <button type="button" className="btn-secondary"
+              onClick={() => cancellation.mutate(cancellationInProgress)}>Tiếp tục hủy</button>
+          )}
+        </div>
+      ) : counter?.sessionId && counter.bills.isError ? (
         <div className="space-y-3 p-5">
           <p role="alert" className="text-sm text-rose-700">{cashShiftError(counter.bills.error)}</p>
           <button type="button" className="btn-secondary" onClick={() => void counter.bills.refetch()}>Thử lại</button>
@@ -262,6 +281,11 @@ export function BillingDetails({
                       restaurantId={restaurantId}
                     />
                   )}
+                  {counter && checkoutId && (selected.status === 'Presented' || selected.status === 'Prepared') && (
+                    <CancelSingleBillButton key={checkoutId} onConfirm={() => {
+                      if (!cancellationBusy) cancellation.mutate({ ...selected, billId, checkoutId })
+                    }} />
+                  )}
                 </>
               }
             />
@@ -276,7 +300,7 @@ export function BillingDetails({
           <BillSummary bill={joint.data ? {
             ...bill.data,
             items: joint.data.preview.bill.items,
-          } : bill.data} paid={tab === 'paid'} />
+          } : bill.data} paid={tab === 'paid'} combineReceiptItems={(joint.data?.preview.sessions.length ?? 0) > 1} />
           {tab === 'paid' && bill.data.status === 'Paid' && (
             <CashHandoverPanel
               key={`paid-handover:${billId}`}

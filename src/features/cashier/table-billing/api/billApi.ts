@@ -66,6 +66,26 @@ export async function recallBill(tableSessionId: string, checkoutId: string) {
     throw new Error(data.message || 'Chưa xác nhận được việc thu hồi phiếu.')
 }
 
+export async function cancelSingleBill(restaurantId: string, tableSessionId: string, checkoutId: string) {
+  const { data } = await axiosClient.post<{
+    isSuccess: boolean
+    message?: string
+    result: {
+      status: 'Cancelled' | 'Cancelling'
+      billStatus: string
+      checkoutStatus: string
+      orderingReopened: boolean
+      canPreview: boolean
+    }
+  }>(`/table-sessions/${tableSessionId}/checkout/${checkoutId}/cancel-bill`, undefined, {
+    headers: { 'X-Restaurant-Id': restaurantId },
+    timeout: 50_000,
+  })
+  if (!data.isSuccess || !data.result)
+    throw new Error(data.message || 'Chưa xác nhận được kết quả hủy hóa đơn.')
+  return data.result
+}
+
 export async function getCashierBill(billId: string, signal: AbortSignal) {
   const { data } = await axiosClient.get<{
     isSuccess: boolean

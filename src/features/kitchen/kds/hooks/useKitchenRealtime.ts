@@ -4,6 +4,7 @@ import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { toast } from 'react-toastify'
 import { useAppSelector } from '../../../../app/hooks'
 import { store } from '../../../../app/store'
+import { createTableBillingRealtime } from '../../../cashier/table-billing/realtime/tableBillingRealtime'
 
 type KitchenRealtimeEvent = {
   restaurantId: string
@@ -17,6 +18,8 @@ type RestaurantStaffRealtimeEvent = {
   scope: string
   action: string
   tableSessionId?: string | null
+  tableSessionIds?: string[] | null
+  jointBillId?: string | null
   tableId?: string | null
   orderId?: string | null
   reservationId?: string | null
@@ -34,6 +37,7 @@ export function useKitchenRealtime() {
   const user = useAppSelector((s) => s.auth.session?.user)
   const hasToken = useAppSelector((s) => !!s.auth.session?.accessToken)
   const roleId = user?.roleId
+  const userId = user?.userId
   const restaurantId = user?.restaurantId
   const active =
     hasToken &&
@@ -47,6 +51,8 @@ export function useKitchenRealtime() {
     if (!active || !restaurantId || !roleId) return
 
     let disposed = false
+    let retryTimer: number | undefined
+    const tableBilling = roleId === 'cashier' ? createTableBillingRealtime(queryClient, restaurantId) : null
     const kitchenPrefix =
       roleId === 'kitchen'
         ? ['kitchen-live']
@@ -232,6 +238,8 @@ export function useKitchenRealtime() {
           return
         }
 
+        if (tableBilling?.handle(payload)) return
+
         if (payload.scope === 'takeaway') {
           void queryClient.invalidateQueries({ queryKey: ['cashier', 'takeaway-orders'] })
           void queryClient.invalidateQueries({
@@ -375,18 +383,30 @@ export function useKitchenRealtime() {
       }
     })
 
-    void connection
-      .start()
-      .then(() => {
+    async function start() {
+      try {
+        await connection.start()
         if (disposed) {
-          void connection.stop().catch(() => {})
+          await connection.stop()
+        } else if (roleId === 'cashier') {
+          void queryClient.invalidateQueries({ queryKey: ['cashier'] })
         }
+      } catch {
+        if (!disposed && roleId === 'cashier') retryTimer = window.setTimeout(() => void start(), 5000)
+      }
+    }
+    if (roleId === 'cashier') {
+      connection.onclose(() => {
+        if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
       })
-      .catch(() => {})
+    }
+    void start()
 
     return () => {
       disposed = true
+      window.clearTimeout(retryTimer)
+      tableBilling?.dispose()
       void connection.stop().catch(() => {})
     }
-  }, [active, queryClient, restaurantId, roleId])
+  }, [active, queryClient, restaurantId, roleId, userId])
 }
