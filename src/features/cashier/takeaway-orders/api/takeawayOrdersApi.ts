@@ -1,5 +1,5 @@
 import { axiosClient } from '../../../../api/axiosClient'
-import type { CashierTakeawayOrder, TakeawayQueueStatus } from '../types/types'
+import type { CashierTakeawayOrder } from '../types/types'
 
 type Response<T> = { isSuccess: boolean; message?: string; result: T }
 
@@ -19,7 +19,7 @@ export async function rejectTakeawayOrder(
 
 export async function getTakeawayOrders(
   restaurantId: string,
-  status: Exclude<TakeawayQueueStatus, 'Refunds'> | 'Cancelled' | 'Rejected',
+  status: 'PendingConfirmation' | 'Accepted' | 'Cooking' | 'ReadyForPickup' | 'Cancelled' | 'Rejected',
   signal: AbortSignal,
 ) {
   const orders = new Map<string, CashierTakeawayOrder>()
@@ -57,5 +57,25 @@ export async function acceptTakeawayOrder(restaurantId: string, order: CashierTa
   )
   if (!data.isSuccess || !data.result)
     throw new Error(data.message || 'Không thể xác nhận đơn online.')
+  return data.result
+}
+
+export async function dispatchTakeawayDelivery(restaurantId: string, order: CashierTakeawayOrder) {
+  const { data } = await axiosClient.post<Response<CashierTakeawayOrder>>(
+    `/restaurants/${restaurantId}/takeaway-orders/${order.orderId}/delivery/dispatch`,
+    { version: order.version },
+  )
+  if (!data.isSuccess || !data.result)
+    throw new Error(data.message || 'Không thể gọi tài xế Lalamove.')
+  return data.result
+}
+
+export async function cancelTakeawayDelivery(restaurantId: string, order: CashierTakeawayOrder) {
+  const { data } = await axiosClient.post<Response<CashierTakeawayOrder>>(
+    `/restaurants/${restaurantId}/takeaway-orders/${order.orderId}/delivery/cancel`,
+    { version: order.version },
+  )
+  if (!data.isSuccess || !data.result)
+    throw new Error(data.message || 'Không thể hủy cuốc Lalamove.')
   return data.result
 }

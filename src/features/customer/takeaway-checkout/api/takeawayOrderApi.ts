@@ -1,9 +1,17 @@
 import axios from 'axios'
 import { axiosClient } from '../../../../api/axiosClient'
 
-import type { RefundAccount, RefundAccountValues, TakeawayOrder, TakeawayOrderRequest } from '../types/types'
+import type {
+  RefundAccount,
+  RefundAccountValues,
+  TakeawayDeliveryQuote,
+  TakeawayDeliveryQuoteRequest,
+  TakeawayOrder,
+  TakeawayOrderRequest,
+} from '../types/types'
 
 type OrderResponse = { isSuccess: boolean; message?: string; result: TakeawayOrder }
+type QuoteResponse = { isSuccess: boolean; message?: string; result: TakeawayDeliveryQuote }
 
 function readOrder(data: OrderResponse) {
   if (!data.isSuccess || !data.result?.orderId)
@@ -26,6 +34,16 @@ export async function getTakeawayOrder(restaurantId: string, orderId: string, si
     { signal },
   )
   return readOrder(data)
+}
+
+export async function quoteTakeawayDelivery(restaurantId: string, request: TakeawayDeliveryQuoteRequest) {
+  const { data } = await axiosClient.post<QuoteResponse>(
+    `/restaurants/${restaurantId}/takeaway-orders/delivery-quote`,
+    request,
+  )
+  if (!data.isSuccess || !data.result?.quotationId)
+    throw new Error(data.message || 'Không thể báo giá giao hàng Lalamove.')
+  return data.result
 }
 
 export function takeawayOrderError(error: unknown) {

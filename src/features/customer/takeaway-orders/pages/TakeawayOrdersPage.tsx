@@ -74,6 +74,9 @@ export function TakeawayOrdersPage() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 py-3">
                       {order.restaurantName && <span className="font-semibold">{order.restaurantName}</span>}
+                      {order.fulfillmentType === 'Delivery' && (
+                        <Badge tone="blue">Giao Lalamove</Badge>
+                      )}
                       <time className="text-xs text-muted" dateTime={order.createdAt}>
                         {new Date(order.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}
                       </time>

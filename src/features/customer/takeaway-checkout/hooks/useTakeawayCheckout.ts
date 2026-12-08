@@ -1,9 +1,14 @@
 import axios from 'axios'
 import { useRef, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTakeawayCart } from '../../takeaway-cart/hooks/useTakeawayCart'
-import { createTakeawayOrder, getTakeawayOrder, takeawayOrderError } from '../api/takeawayOrderApi'
-import type { TakeawayOrderRequest } from '../types/types'
+import {
+  createTakeawayOrder,
+  getTakeawayOrder,
+  quoteTakeawayDelivery,
+  takeawayOrderError,
+} from '../api/takeawayOrderApi'
+import type { TakeawayDeliveryQuoteRequest, TakeawayOrderRequest } from '../types/types'
 
 export function useTakeawayCheckout(
   restaurantId: string,
@@ -19,7 +24,7 @@ export function useTakeawayCheckout(
   const quote = cart.data?.quote
   const canOrder = !!cart.data?.items.length && quote?.isValid && quote.totalAmount != null && !cart.isFetching && !cart.isError
 
-  async function submitOrder(pickupName: string, pickupPhone: string) {
+  async function submitOrder(payload: Omit<TakeawayOrderRequest, 'cartId' | 'cartVersion'>) {
     if (submitting.current) return
     const existing = attempt
     const currentCart = cart.data
@@ -27,8 +32,9 @@ export function useTakeawayCheckout(
     const request = existing?.request ?? (currentCart && {
       cartId: currentCart.cartId,
       cartVersion: currentCart.version,
-      pickupName: pickupName.trim(),
-      pickupPhone: pickupPhone.trim(),
+      ...payload,
+      pickupName: payload.pickupName.trim(),
+      pickupPhone: payload.pickupPhone.trim(),
     })
     if (!request) return
     const key = existing?.key ?? crypto.randomUUID()
@@ -54,6 +60,12 @@ export function useTakeawayCheckout(
   }
 
   return { cart, quote, canOrder, pending, error, retrying: !!attempt, submitOrder }
+}
+
+export function useDeliveryQuote(restaurantId: string) {
+  return useMutation({
+    mutationFn: (request: TakeawayDeliveryQuoteRequest) => quoteTakeawayDelivery(restaurantId, request),
+  })
 }
 
 export function useTakeawayOrder(restaurantId: string, orderId: string, userId?: string) {

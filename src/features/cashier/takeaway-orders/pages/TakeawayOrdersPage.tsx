@@ -9,7 +9,8 @@ export function TakeawayOrdersPage() {
   const user = useAppSelector((state) => state.auth.session?.user)
   const restaurantId = user?.restaurantId ?? ''
   const [status, setStatus] = useState<TakeawayQueueStatus>('PendingConfirmation')
-  const { orders, accept, collect, reject } = useTakeawayOrders(restaurantId, user?.userId ?? '', status)
+  const { orders, accept, collect, reject, dispatchDelivery, cancelDelivery } =
+    useTakeawayOrders(restaurantId, user?.userId ?? '', status)
   const [selectedId, setSelectedId] = useState<string>()
   const selected = orders.data?.find((order) => order.orderId === selectedId) ?? orders.data?.[0]
 
@@ -38,6 +39,8 @@ export function TakeawayOrdersPage() {
             accept={accept}
             collect={collect}
             reject={reject}
+            dispatchDelivery={dispatchDelivery}
+            cancelDelivery={cancelDelivery}
           />
         </div>
       )}

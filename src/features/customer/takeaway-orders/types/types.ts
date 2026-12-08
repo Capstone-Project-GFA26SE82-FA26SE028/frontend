@@ -5,6 +5,10 @@ export type TakeawayOrderSummary = {
   status: string
   paymentStatus: string | null
   totalAmount: number
+  fulfillmentType?: string
+  deliveryFee?: number
+  deliveryStatus?: string | null
+  deliveryShareLink?: string | null
   createdAt: string
   items: TakeawayOrderItem[]
 }

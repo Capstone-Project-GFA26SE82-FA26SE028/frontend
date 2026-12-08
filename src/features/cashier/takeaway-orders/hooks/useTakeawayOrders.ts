@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
-import { acceptTakeawayOrder, collectTakeawayOrder, getTakeawayOrders, rejectTakeawayOrder } from '../api/takeawayOrdersApi'
+import {
+  acceptTakeawayOrder,
+  cancelTakeawayDelivery,
+  collectTakeawayOrder,
+  dispatchTakeawayDelivery,
+  getTakeawayOrders,
+  rejectTakeawayOrder,
+} from '../api/takeawayOrdersApi'
 import type { CashierTakeawayOrder, TakeawayQueueStatus } from '../types/types'
 
 export function useTakeawayOrders(restaurantId: string, userId: string, status: TakeawayQueueStatus) {
@@ -9,6 +16,13 @@ export function useTakeawayOrders(restaurantId: string, userId: string, status: 
   const orders = useQuery({
     queryKey: [...queryKey, status],
     queryFn: async ({ signal }) => {
+      if (status === 'InProgress') {
+        const [accepted, cooking] = await Promise.all([
+          getTakeawayOrders(restaurantId, 'Accepted', signal),
+          getTakeawayOrders(restaurantId, 'Cooking', signal),
+        ])
+        return [...accepted, ...cooking].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      }
       if (status !== 'Refunds') return getTakeawayOrders(restaurantId, status, signal)
       const [cancelled, rejected] = await Promise.all([
         getTakeawayOrders(restaurantId, 'Cancelled', signal),
@@ -56,5 +70,15 @@ export function useTakeawayOrders(restaurantId: string, userId: string, status: 
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   })
-  return { orders, accept, collect, reject }
+  const dispatchDelivery = useMutation({
+    mutationFn: (order: CashierTakeawayOrder) => dispatchTakeawayDelivery(restaurantId, order),
+    onSuccess: () => toast.success('Đã gọi tài xế Lalamove.'),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  })
+  const cancelDelivery = useMutation({
+    mutationFn: (order: CashierTakeawayOrder) => cancelTakeawayDelivery(restaurantId, order),
+    onSuccess: () => toast.success('Đã hủy cuốc giao hàng Lalamove.'),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  })
+  return { orders, accept, collect, reject, dispatchDelivery, cancelDelivery }
 }
