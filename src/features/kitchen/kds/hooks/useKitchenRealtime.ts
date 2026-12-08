@@ -213,6 +213,11 @@ export function useKitchenRealtime() {
         }
         if (payload.scope === 'payment-settings') {
           void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
+          return
+        }
+        if (payload.scope === 'restaurant') {
+          void queryClient.invalidateQueries({ queryKey: ['restaurant'] })
+          void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
         }
       })
 
@@ -289,6 +294,11 @@ export function useKitchenRealtime() {
         if (payload.scope === 'tax-fees') {
           void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
           void queryClient.invalidateQueries({ queryKey: ['cashier'] })
+          return
+        }
+        if (payload.scope === 'restaurant') {
+          void queryClient.invalidateQueries({ queryKey: ['restaurant'] })
+          void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
         }
       })
 
@@ -341,6 +351,11 @@ export function useKitchenRealtime() {
         }
         if (payload.scope === 'payment-settings') {
           void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
+          return
+        }
+        if (payload.scope === 'restaurant') {
+          void queryClient.invalidateQueries({ queryKey: ['restaurant'] })
+          void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
         }
       })
 
@@ -371,6 +386,7 @@ export function useKitchenRealtime() {
         invalidateManagerPayments()
         void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
         void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
+        void queryClient.invalidateQueries({ queryKey: ['restaurant'] })
       }
       if (roleId === 'cashier') {
         void queryClient.invalidateQueries({ queryKey: ['cashier'] })
@@ -380,6 +396,8 @@ export function useKitchenRealtime() {
         void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
         void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
         void queryClient.invalidateQueries({ queryKey: ['users'] })
+        void queryClient.invalidateQueries({ queryKey: ['restaurant'] })
+        void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
       }
     })
 

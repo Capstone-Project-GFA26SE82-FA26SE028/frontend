@@ -41,6 +41,33 @@ export function handleMenuUpdatedEvent(
     toast.info('Thực đơn vừa cập nhật tình trạng phục vụ món.', {
       toastId: 'takeaway-menu-availability',
     })
+  } else if (
+    payload.action === 'restaurant_updated' ||
+    payload.action === 'restaurant_logo_updated'
+  ) {
+    void queryClient.invalidateQueries({ queryKey: ['online-restaurants'] })
+    void queryClient.invalidateQueries({
+      predicate: (query) =>
+        query.queryKey[0] === 'online-restaurant' &&
+        String(query.queryKey[1] ?? '').toLowerCase() === normalized,
+    })
+  }
+}
+
+export function handleRestaurantsChangedEvent(
+  queryClient: QueryClient,
+  payload?: { restaurantId?: string | null; action?: string | null } | null,
+) {
+  void queryClient.invalidateQueries({ queryKey: ['online-restaurants'] })
+  const normalized = payload?.restaurantId?.toLowerCase()
+  if (normalized) {
+    void queryClient.invalidateQueries({
+      predicate: (query) =>
+        query.queryKey[0] === 'online-restaurant' &&
+        String(query.queryKey[1] ?? '').toLowerCase() === normalized,
+    })
+  } else {
+    void queryClient.invalidateQueries({ queryKey: ['online-restaurant'] })
   }
 }
 
@@ -136,4 +163,43 @@ export function useRestaurantMenuRealtime(restaurantId?: string) {
       void connection.stop().catch(() => {})
     }
   }, [hasAuthenticatedSession, normalized, queryClient])
+}
+
+export function useOnlineRestaurantsRealtime() {
+  const queryClient = useQueryClient()
+  const hasAuthenticatedSession = useAppSelector(
+    (state) =>
+      !!state.auth.session?.user?.userId && !!state.auth.session?.accessToken,
+  )
+
+  useEffect(() => {
+    if (hasAuthenticatedSession) return
+
+    let disposed = false
+    const connection = new HubConnectionBuilder()
+      .withUrl(buildPublicMenuHubUrl())
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning)
+      .build()
+
+    connection.on(
+      'RestaurantsUpdated',
+      (payload?: { restaurantId?: string | null; action?: string | null }) => {
+        if (disposed) return
+        handleRestaurantsChangedEvent(queryClient, payload)
+      },
+    )
+
+    connection.onreconnected(() => {
+      if (disposed) return
+      void queryClient.invalidateQueries({ queryKey: ['online-restaurants'] })
+    })
+
+    void connection.start().catch(() => {})
+
+    return () => {
+      disposed = true
+      void connection.stop().catch(() => {})
+    }
+  }, [hasAuthenticatedSession, queryClient])
 }

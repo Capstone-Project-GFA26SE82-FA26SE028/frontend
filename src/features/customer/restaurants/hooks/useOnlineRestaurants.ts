@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { useOnlineRestaurantsRealtime } from '../../../notifications/utils/menuRealtimeSubscription'
 import { getOnlineRestaurants } from '../api/restaurantApi'
 
 export function useOnlineRestaurants() {
+  useOnlineRestaurantsRealtime()
   const [search, setSearch] = useState('')
   const [keyword, setKeyword] = useState('')
   const pageSize = 9
