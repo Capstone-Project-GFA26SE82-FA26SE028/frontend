@@ -53,6 +53,7 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
     },
     onSuccess: async (result) => {
       if (result.status === 'PreviewChanged') {
+        await client.cancelQueries({ queryKey: previewKey, exact: true })
         client.setQueryData(previewKey, result)
         return
       }
@@ -60,6 +61,10 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
     },
   })
   const details = preview.data?.preview
+  const pendingOrderCount = details?.pendingOrderCount ?? 0
+  const canCreate = !!details && !pendingOrderCount && details.bill.items.length > 0 &&
+    !details.requiresCustomerConfirmation &&
+    (preview.data?.status === 'PreviewChanged' || preview.data?.canCreate !== false)
   const customerRef = details?.customerRef
   const member = useQuery({
     queryKey: ['cashier', 'joint-preview-member', restaurantId, customerRef, quote.phoneNumber],
@@ -261,7 +266,15 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
               Xác nhận dùng {input.phoneNumber || 'SĐT đã chọn'} để nhận điểm cho cả hóa đơn.
             </label>
           )}
-          {preview.isFetching && <p role="status">Đang tải tạm tính…</p>}
+          {preview.isFetching && !details && <p role="status">Đang tải tạm tính…</p>}
+          {pendingOrderCount > 0 && (
+            <p role="status" className="rounded-lg bg-amber-50 p-2 text-amber-900">
+              Có {pendingOrderCount} đơn chờ xác nhận. Xử lý các đơn này trước khi lập hóa đơn.
+            </p>
+          )}
+          {details && !pendingOrderCount && !details.bill.items.length && (
+            <p role="status" className="text-slate-500">Chưa có món đủ điều kiện tính tiền.</p>
+          )}
           {preview.isError && <p role="alert" className="text-rose-700">{cashShiftError(preview.error)}</p>}
           {create.isError && <p role="alert" className="text-rose-700">{cashShiftError(create.error)}</p>}
           {counter.prepare.isError && <p role="alert" className="text-rose-700">{cashShiftError(counter.prepare.error)}</p>}
@@ -272,13 +285,11 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
           )}
         </div>
       </div>
-      {details && !preview.isError && <BillSummary bill={details.bill} paid={false} preview />}
+      {details && !preview.isError && <BillSummary bill={details.bill} paid={false} preview previewItems={details.items} />}
       <div className="bg-slate-50/50 px-4 pb-4">
         <button type="button" className="btn-primary w-full"
           disabled={busy || billCreated || counter.bills.isFetching ||
-            (!uncertain && dirty) ||
-            (usePreviewToCreate && !uncertain && (!details || preview.isError || preview.isFetching ||
-              (details.requiresCustomerConfirmation && (!input.phoneNumber || !customerConfirmed))))}
+            (!uncertain && (dirty || !canCreate || preview.isError || preview.isFetching))}
           onClick={() => {
             if (!usePreviewToCreate) counter.prepare.mutate(entry)
             else if (uncertain && create.variables) create.mutate(create.variables)

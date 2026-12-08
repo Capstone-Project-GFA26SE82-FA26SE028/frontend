@@ -11,11 +11,12 @@ export type GuestReceipt = {
   items: {
     billLineId: string
     orderRef: string
+    itemId?: string
     name: string
     quantity: number
     unitPrice: number
     lineTotal: number
-    options: { optionId: string; name: string; quantity: number }[]
+    options: { optionId: string; name: string; quantity: number; extraPrice?: number }[]
   }[]
   orders: {
     orderRef: string

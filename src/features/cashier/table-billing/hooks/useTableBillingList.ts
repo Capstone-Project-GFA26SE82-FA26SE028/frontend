@@ -52,7 +52,8 @@ export function useTableBillingList(restaurantId: string, cashShiftId: string, a
       requestIds.current.set(entry.tableSessionId, id)
       return prepareCounterBill(entry.tableSessionId, id)
     },
-    onSuccess: async () => {
+    onSuccess: async (_, entry) => {
+      requestIds.current.delete(entry.tableSessionId)
       await client.invalidateQueries({ queryKey: queueKey })
       void client.invalidateQueries({ queryKey: ['cashier', 'billing-areas', restaurantId, cashShiftId] })
     },
@@ -63,5 +64,15 @@ export function useTableBillingList(restaurantId: string, cashShiftId: string, a
     setSessionId(id)
   }
 
-  return { active, sessionId, select, tables, bills, selected: selected ?? pendingEntry, prepare }
+  function clearSelection(id: string, previousBillId: string) {
+    const current = client.getQueryData<Map<string, BillingEntry>>([...queueKey, 'counter-tables'])
+    const replacement = [...(current?.values() ?? [])].some((entry) =>
+      entry.billId && entry.billId !== previousBillId &&
+      (entry.tableSessionId === id || entry.tableSessionIds?.includes(id)),
+    )
+    if (replacement) return
+    setSessionId((current) => current === id ? undefined : current)
+  }
+
+  return { active, sessionId, select, clearSelection, tables, bills, selected: selected ?? pendingEntry, prepare }
 }

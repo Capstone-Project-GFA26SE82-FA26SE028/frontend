@@ -2,6 +2,7 @@ import { Icon } from '../../../../components/Icon/Icon'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
+import { useAppSelector } from '../../../../app/hooks'
 import { formatCurrency } from '../../../../utils/currency'
 import { receiptError, submitGuestFeedback } from '../api/guestReceiptApi'
 import { FeedbackForm } from '../components/FeedbackForm'
@@ -14,6 +15,24 @@ const paymentLabels: Record<string, string> = {
   BANK_TRANSFER: 'Chuyển khoản',
 }
 
+function groupReceiptItems(items: GuestReceipt['items']) {
+  const grouped = new Map<string, GuestReceipt['items'][number]>()
+  for (const item of items) {
+    const options = item.options.map(({ optionId, name, quantity, extraPrice }) =>
+      JSON.stringify([optionId, name, quantity, extraPrice]),
+    ).sort()
+    const key = JSON.stringify([item.itemId, item.name, item.unitPrice, options])
+    const existing = grouped.get(key)
+    if (existing) {
+      existing.quantity += item.quantity
+      existing.lineTotal += item.lineTotal
+    } else {
+      grouped.set(key, { ...item })
+    }
+  }
+  return [...grouped.values()]
+}
+
 export function GuestReceiptPage() {
   const { sessionId = '' } = useParams()
   return <GuestReceiptContent key={sessionId} sessionId={sessionId} />
@@ -21,6 +40,9 @@ export function GuestReceiptPage() {
 
 function GuestReceiptContent({ sessionId }: { sessionId: string }) {
   const receipt = useGuestReceipt(sessionId)
+  const tableCode = useAppSelector(({ customerSession }) =>
+    customerSession.table?.tableSessionId === sessionId ? customerSession.table.tableCode : undefined,
+  )
   const [selectedOrder, setSelectedOrder] = useState<string>()
   const client = useQueryClient()
   const feedback = useMutation({
@@ -62,10 +84,11 @@ function GuestReceiptContent({ sessionId }: { sessionId: string }) {
           <section className="panel space-y-4 p-5 sm:p-7">
             <div>
               <p className="break-all font-semibold">{bill.billNumber}</p>
+              {tableCode && <p className="text-sm text-muted">Bàn {tableCode}</p>}
               <p className="text-sm text-muted">{new Date(bill.paidAt).toLocaleString('vi-VN')}</p>
             </div>
             <ul className="divide-y divide-stone-100 border-y border-stone-100">
-              {bill.items.map((item) => (
+              {groupReceiptItems(bill.items).map((item) => (
                 <li key={item.billLineId} className="flex justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0">
                     <p className="font-medium">{item.name}</p>
