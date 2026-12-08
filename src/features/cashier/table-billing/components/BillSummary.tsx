@@ -1,11 +1,34 @@
 import type { CashierBill } from '../types/types'
 
+function groupBillItems(items: CashierBill['items']) {
+  const groups = new Map<string, CashierBill['items'][number]>()
+  for (const line of items) {
+    const options = (line.item.options ?? [])
+      .map(({ optionId, quantity, extraPrice }) => JSON.stringify([optionId, quantity, extraPrice]))
+      .sort()
+    const key = line.item.itemId && !line.comboGroupRef
+      ? JSON.stringify([line.tableSessionRef, line.sourceTableCode, line.item.status, line.item.itemId, line.item.name, line.unitPriceSnapshot, options])
+      : line.billLineId
+
+    const group = groups.get(key)
+    if (group) {
+      group.quantity += line.quantity
+      group.lineTotal += line.lineTotal
+    } else {
+      groups.set(key, { ...line })
+    }
+  }
+  return [...groups.values()]
+}
+
 export function BillSummary({
   bill,
   paid,
+  preview = false,
 }: {
   bill: CashierBill
   paid: boolean
+  preview?: boolean
 }) {
   const money = new Intl.NumberFormat('vi-VN', {
     style: 'currency',
@@ -32,10 +55,18 @@ export function BillSummary({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {bill.items.map((line) => (
+            {groupBillItems(bill.items).map((line) => (
               <tr key={line.billLineId}>
                 <td className="py-2.5">
                   <p className="wrap-anywhere font-medium">{line.item.name}</p>
+                  {(line.sourceTableCode || (preview && line.item.status)) && (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {[
+                        line.sourceTableCode && `Bàn ${line.sourceTableCode}`,
+                        preview && line.item.status && (line.item.status === 'Served' ? 'Đã phục vụ' : 'Chưa phục vụ'),
+                      ].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   {line.item.options?.map((option) => (
                     <p key={option.optionId} className="mt-1 wrap-anywhere text-xs text-slate-500">
                       {option.name} × {option.quantity}
@@ -95,7 +126,7 @@ export function BillSummary({
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
           <dt className="text-sm font-semibold text-slate-700!">
-            {paid ? 'Đã thu' : 'Khách cần trả'}
+            {preview ? 'Tổng dự kiến' : paid ? 'Đã thu' : 'Khách cần trả'}
           </dt>
           <dd className="text-2xl font-bold tracking-tight text-emerald-800">
             {money.format(bill.totalAmount)}

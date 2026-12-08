@@ -51,10 +51,13 @@ export function BillingTableList({
   } = model
   const [status, setStatus] = useState<keyof typeof tableCardStyles | 'all'>('all')
   const incomingBills = counter.bills.data ?? new Map<string, BillingEntry>()
+  const billedSessions = new Set([...incomingBills.values()].flatMap((entry) =>
+    [entry.tableSessionId, ...(entry.tableSessionIds ?? [])],
+  ))
   const sessions = [
     ...[...incomingBills].map(([id, entry]) => ({ id, tables: entry.tables, entry })),
     ...[...(counter.tables.data ?? [])]
-      .filter(([id]) => !incomingBills.has(id))
+      .filter(([id]) => !billedSessions.has(id))
       .map(([id, tables]) => ({ id, tables, entry: undefined })),
   ]
   const term = input.trim().toLowerCase()
@@ -193,7 +196,7 @@ export function BillingTableList({
                   <li key={id} className="min-w-0">
                     <button
                       type="button"
-                      aria-pressed={counter.sessionId === id}
+                      aria-pressed={counter.sessionId === id || (!!entry && counter.selected === entry)}
                       onClick={() => counter.select(id)}
                       className={`flex min-h-20 w-full flex-col items-center justify-center rounded-2xl border px-3 py-2 text-center hover:brightness-95 aria-pressed:ring-2 aria-pressed:ring-emerald-700 aria-pressed:ring-offset-2 ${colors}`}
                     >

@@ -30,7 +30,8 @@ export function useTableBillingList(restaurantId: string, cashShiftId: string, a
     },
   })
   const selectedTables = sessionId ? tables.data?.get(sessionId) : undefined
-  const selected = sessionId ? bills.data?.get(sessionId) : undefined
+  const selected = sessionId ? bills.data?.get(sessionId) ??
+    [...(bills.data?.values() ?? [])].find((entry) => entry.tableSessionIds?.includes(sessionId)) : undefined
   const pendingEntry: BillingEntry | undefined = sessionId && selectedTables && bills.isSuccess ? {
     checkoutId: null,
     billId: null,
