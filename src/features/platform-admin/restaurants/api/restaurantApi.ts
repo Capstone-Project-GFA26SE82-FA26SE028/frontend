@@ -32,6 +32,8 @@ export async function saveRestaurant(values: RestaurantValues, id?: string) {
   const body = {
     ...values,
     taxCode: values.taxCode || null,
+    latitude: values.latitude ? Number(values.latitude) : null,
+    longitude: values.longitude ? Number(values.longitude) : null,
   }
   const { data } = id
     ? await axiosClient.put<RestaurantResponse<Restaurant>>(

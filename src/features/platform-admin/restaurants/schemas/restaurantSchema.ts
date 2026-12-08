@@ -13,6 +13,8 @@ export const restaurantSchema = z
     hotline: z.string().trim().min(1, 'Vui lòng nhập số điện thoại.').max(20),
     taxCode: z.string().trim().max(50),
     timeZone: z.string().trim().min(1, 'Vui lòng nhập múi giờ.').max(100),
+    latitude: z.string().trim(),
+    longitude: z.string().trim(),
     openingHours: z
       .array(
         z
@@ -39,5 +41,26 @@ export const restaurantSchema = z
         })
       days.add(h.dayOfWeek)
     })
+    const hasLat = v.latitude.length > 0
+    const hasLng = v.longitude.length > 0
+    if (hasLat !== hasLng) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [hasLat ? 'longitude' : 'latitude'],
+        message: 'Nhập đủ cả vĩ độ và kinh độ.',
+      })
+    }
+    if (hasLat) {
+      const lat = Number(v.latitude)
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        ctx.addIssue({ code: 'custom', path: ['latitude'], message: 'Vĩ độ phải từ -90 đến 90.' })
+      }
+    }
+    if (hasLng) {
+      const lng = Number(v.longitude)
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+        ctx.addIssue({ code: 'custom', path: ['longitude'], message: 'Kinh độ phải từ -180 đến 180.' })
+      }
+    }
   })
 export type RestaurantValues = z.infer<typeof restaurantSchema>

@@ -1,11 +1,18 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAppSelector } from '../../../app/hooks'
 import { BrandLogo } from '../../../components/BrandLogo/BrandLogo'
 import { BrandBackground } from '../../../components/BrandBackground/BrandBackground'
+import {
+  geocodeVietnamAddress,
+  getCurrentBrowserCoordinates,
+  reverseGeocodeCoordinates,
+  type AddressSuggestion,
+} from '../../../utils/geocoding'
+import { useAddressSuggestions } from '../../../utils/useAddressSuggestions'
 import { RestaurantHours } from '../../platform-admin/restaurants/components/RestaurantHours'
 import { restaurantSchema } from '../../platform-admin/restaurants/schemas/restaurantSchema'
 import { registerSchema } from '../schemas/registerSchema'
@@ -37,6 +44,11 @@ export function RestaurantRegisterPage() {
   const [receipt, setReceipt] = useState<RegistrationReceipt | null>(null)
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [geoPending, setGeoPending] = useState(false)
+  const [geoMessage, setGeoMessage] = useState('')
+  const [addressFocused, setAddressFocused] = useState(false)
+  const [showManualCoords, setShowManualCoords] = useState(false)
+  const latestLookup = useRef(0)
   // Keep the same id when retrying after a timeout: the backend reserves the account by this id.
   const registrationId = useRef<string | null>(null)
   const businessRef = useRef<HTMLInputElement>(null)
@@ -44,6 +56,7 @@ export function RestaurantRegisterPage() {
   const logoRef = useRef<HTMLInputElement>(null)
   const {
     register,
+    control,
     handleSubmit,
     setError: setFieldError,
     setValue,
@@ -56,6 +69,8 @@ export function RestaurantRegisterPage() {
       hotline: '',
       taxCode: '',
       timeZone: 'Asia/Ho_Chi_Minh',
+      latitude: '',
+      longitude: '',
       openingHours: initialHours,
       fullName: '',
       email: '',
@@ -69,6 +84,88 @@ export function RestaurantRegisterPage() {
     (session.user.roleId === 'customer' &&
       !session.user.restaurantId &&
       session.user.isActive)
+
+  const addressValue = useWatch({ control, name: 'address' })
+  const latitudeValue = useWatch({ control, name: 'latitude' })
+  const longitudeValue = useWatch({ control, name: 'longitude' })
+  const { suggestions, searching, clearSuggestions } = useAddressSuggestions(
+    addressValue ?? '',
+    addressFocused,
+  )
+
+  const parsedLat = Number(latitudeValue)
+  const parsedLng = Number(longitudeValue)
+  const hasValidCoords =
+    (latitudeValue ?? '').trim() !== '' &&
+    (longitudeValue ?? '').trim() !== '' &&
+    Number.isFinite(parsedLat) &&
+    Number.isFinite(parsedLng)
+
+  async function lookupCoordinates() {
+    const query = addressValue?.trim()
+    if (!query) return
+    const token = ++latestLookup.current
+    setGeoMessage('')
+    setGeoPending(true)
+    try {
+      const found = await geocodeVietnamAddress(query)
+      if (token !== latestLookup.current) return
+      if (!found) {
+        setShowManualCoords(true)
+        setGeoMessage('Không tìm thấy tọa độ tự động. Hãy chọn gợi ý cụ thể hơn hoặc chỉnh tọa độ tay.')
+        return
+      }
+      setValue('latitude', found.latitude, { shouldValidate: true })
+      setValue('longitude', found.longitude, { shouldValidate: true })
+    } catch {
+      if (token !== latestLookup.current) return
+      setShowManualCoords(true)
+      setGeoMessage('Không thể tra cứu tọa độ tự động. Bạn có thể chỉnh tọa độ tay hoặc bỏ trống.')
+    } finally {
+      if (token === latestLookup.current) {
+        setGeoPending(false)
+      }
+    }
+  }
+
+  function applySuggestion(item: AddressSuggestion) {
+    latestLookup.current++
+    clearSuggestions()
+    setAddressFocused(false)
+    setGeoMessage('')
+    setValue('address', item.displayName, { shouldValidate: true })
+    setValue('latitude', item.latitude, { shouldValidate: true })
+    setValue('longitude', item.longitude, { shouldValidate: true })
+  }
+
+  async function fillCurrentLocation() {
+    const token = ++latestLookup.current
+    clearSuggestions()
+    setAddressFocused(false)
+    setGeoMessage('')
+    setGeoPending(true)
+    try {
+      const coords = await getCurrentBrowserCoordinates()
+      if (token !== latestLookup.current) return
+      setValue('latitude', coords.latitude, { shouldValidate: true })
+      setValue('longitude', coords.longitude, { shouldValidate: true })
+      const resolved = await reverseGeocodeCoordinates(
+        Number(coords.latitude),
+        Number(coords.longitude),
+      ).catch(() => null)
+      if (token === latestLookup.current && resolved) {
+        setValue('address', resolved, { shouldValidate: true })
+      }
+    } catch (cause) {
+      if (token !== latestLookup.current) return
+      setShowManualCoords(true)
+      setGeoMessage(cause instanceof Error ? cause.message : 'Không thể truy cập vị trí hiện tại.')
+    } finally {
+      if (token === latestLookup.current) {
+        setGeoPending(false)
+      }
+    }
+  }
 
   async function submit(values: Values) {
     setError('')
@@ -287,12 +384,101 @@ export function RestaurantRegisterPage() {
                         255,
                       )}
                       {field('hotline', 'Hotline', 'tel', 'tel', 20)}
-                      {field(
-                        'address',
-                        'Địa chỉ',
-                        'text',
-                        'street-address',
-                        500,
+                      <div className="relative sm:col-span-2">
+                        <label htmlFor="restaurant-address" className="text-sm font-semibold">
+                          Địa chỉ
+                        </label>
+                        <Controller
+                          name="address"
+                          control={control}
+                          render={({ field: addressField }) => (
+                            <input
+                              id="restaurant-address"
+                              type="text"
+                              autoComplete="street-address"
+                              maxLength={500}
+                              className="field mt-2"
+                              name={addressField.name}
+                              value={addressField.value ?? ''}
+                              onChange={(event) => {
+                                addressField.onChange(event)
+                                setGeoMessage('')
+                              }}
+                              onBlur={() => {
+                                addressField.onBlur()
+                                setAddressFocused(false)
+                                if ((addressField.value ?? '').trim().length >= 5 && !geoPending) {
+                                  void lookupCoordinates()
+                                }
+                              }}
+                              onFocus={() => setAddressFocused(true)}
+                              aria-invalid={!!errors.address}
+                              aria-describedby={errors.address ? 'address-error' : undefined}
+                            />
+                          )}
+                        />
+                        {addressFocused && (searching || suggestions.length > 0) && (
+                          <div className="absolute right-0 left-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg">
+                            {searching && (
+                              <p className="px-3 py-2 text-xs text-muted">Đang tìm địa chỉ gợi ý…</p>
+                            )}
+                            {suggestions.map((item) => (
+                              <button
+                                key={`${item.latitude},${item.longitude},${item.displayName}`}
+                                type="button"
+                                onMouseDown={(event) => {
+                                  event.preventDefault()
+                                  applySuggestion(item)
+                                }}
+                                className="block w-full px-3 py-2 text-left text-xs text-stone-800 hover:bg-emerald-50"
+                              >
+                                {item.displayName}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {errors.address && (
+                          <p id="address-error" role="alert" className="mt-1 text-sm text-rose-700">
+                            {errors.address.message}
+                          </p>
+                        )}
+                      </div>
+                      <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            className="btn-secondary text-xs"
+                            disabled={geoPending}
+                            onClick={() => void fillCurrentLocation()}
+                          >
+                            {geoPending ? 'Đang định vị…' : 'Dùng vị trí hiện tại'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary text-xs"
+                            disabled={geoPending || !addressValue?.trim()}
+                            onClick={() => void lookupCoordinates()}
+                          >
+                            {geoPending ? 'Đang tìm…' : 'Tìm tọa độ từ địa chỉ'}
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowManualCoords((prev) => !prev)}
+                          className="text-xs font-medium text-muted underline hover:text-brand"
+                        >
+                          {showManualCoords ? 'Ẩn tọa độ' : 'Chỉnh tọa độ tay'}
+                        </button>
+                      </div>
+                      {(hasValidCoords || geoMessage) && (
+                        <div className="sm:col-span-2 text-xs">
+                          {hasValidCoords && (
+                            <p className="text-emerald-800">
+                              Đã định vị tọa độ Lalamove ({parsedLat.toFixed(4)}, {parsedLng.toFixed(4)})
+                            </p>
+                          )}
+                          {geoMessage && <p className="mt-1 text-amber-800">{geoMessage}</p>}
+                        </div>
                       )}
                       {field(
                         'taxCode',
@@ -318,6 +504,20 @@ export function RestaurantRegisterPage() {
                           </option>
                         </select>
                       </div>
+                      {(showManualCoords || errors.latitude || errors.longitude) && (
+                        <>
+                          {field(
+                            'latitude',
+                            'Vĩ độ (Latitude - giao Lalamove, không bắt buộc)',
+                            'text',
+                          )}
+                          {field(
+                            'longitude',
+                            'Kinh độ (Longitude - giao Lalamove, không bắt buộc)',
+                            'text',
+                          )}
+                        </>
+                      )}
                     </div>
                     <RestaurantHours
                       initialHours={initialHours}

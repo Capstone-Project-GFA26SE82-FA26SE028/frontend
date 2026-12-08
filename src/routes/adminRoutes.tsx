@@ -1,5 +1,6 @@
 import { DashboardPage } from '../features/admin/dashboard/pages/DashboardPage'
 import { PaymentMethodsPage } from '../features/admin/payment-methods/pages/PaymentMethodsPage'
+import { RestaurantInfoPage } from '../features/admin/restaurant-info/pages/RestaurantInfoPage'
 import { TaxFeesPage } from '../features/admin/tax-fees/pages/TaxFeesPage'
 import { RolesPage } from '../features/admin/roles/pages/RolesPage'
 import { UsersPage } from '../features/admin/users/pages/UsersPage'
@@ -17,6 +18,7 @@ export const adminRoute: RouteObject = {
     { path: 'roles', element: <RolesPage /> },
     { path: 'tax-fees', element: <TaxFeesPage /> },
     { path: 'payment-methods', element: <PaymentMethodsPage /> },
+    { path: 'restaurant', element: <RestaurantInfoPage /> },
     {
       path: '*',
       element: (
