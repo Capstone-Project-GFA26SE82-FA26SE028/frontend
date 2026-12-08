@@ -12,6 +12,7 @@ export function PrintPaymentSlip({
   canPrintQr,
   onPrint,
   onWatchPayment,
+  onQrReady,
 }: {
   billId: string
   checkoutId: string | null | undefined
@@ -19,6 +20,7 @@ export function PrintPaymentSlip({
   canPrintQr: boolean
   onPrint: (method: string, qrImage?: string) => Promise<void>
   onWatchPayment: (paymentId: string) => void
+  onQrReady?: () => Promise<void>
 }) {
   const queryClient = useQueryClient()
   const qr = useMutation({
@@ -58,7 +60,8 @@ export function PrintPaymentSlip({
       }
       const image = await toDataURL(payment.qrCode, { margin: 4, width: 512 })
       onWatchPayment(payment.paymentId)
-      return image
+      await onQrReady?.()
+      await onPrint('Quét VietQR để chuyển khoản', image)
     },
   })
 
@@ -70,10 +73,7 @@ export function PrintPaymentSlip({
         title={qr.isPending ? 'Đang lấy mã PayOS…' : 'In phiếu có VietQR'}
         className="grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
         disabled={!canPrintQr || !checkoutId || qr.isPending}
-        onClick={() => qr.mutate(undefined, {
-          onSuccess: (image) => void onPrint('Quét VietQR để chuyển khoản', image)
-            .catch(() => toast.error('Không thể mở bản in có QR.')),
-        })}
+        onClick={() => qr.mutate()}
       >
         {qr.isPending ? (
           <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />

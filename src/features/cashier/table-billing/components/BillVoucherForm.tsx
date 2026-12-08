@@ -23,8 +23,8 @@ export function BillVoucherForm({ billId, restaurantId, shiftId, adjustments, ac
 
   return (
     <section className="space-y-1.5 border-b border-slate-100 px-4 py-2">
-      <div className="flex items-center gap-2">
-        <button type="button" className="flex h-9 min-w-0 flex-1 items-center rounded-lg border border-slate-200 px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="flex h-9 min-w-28 flex-1 items-center rounded-lg border border-slate-200 px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           disabled={voucher.isPending} onClick={() => setShowPicker(true)}>
           {applied.length ? (
             <span className="flex w-full min-w-0 items-center justify-between gap-2">

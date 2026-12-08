@@ -38,9 +38,14 @@ export type CashierBill = {
   warnings: string[]
   items: {
     billLineId: string
+    tableSessionRef?: string | null
+    sourceTableCode?: string | null
+    comboGroupRef?: string | null
     item: {
+      itemId?: string
       name: string
-      options?: { optionId: string; name: string; quantity: number }[]
+      status?: string
+      options?: { optionId: string; name: string; quantity: number; extraPrice?: number }[]
     }
     quantity: number
     unitPriceSnapshot: number
@@ -56,6 +61,8 @@ export type CashierTable = {
 }
 
 export type BillingEntry = {
+  jointBillId?: string | null
+  tableSessionIds?: string[]
   checkoutId: string | null
   billId: string | null
   tableSessionId: string

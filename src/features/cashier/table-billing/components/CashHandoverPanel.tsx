@@ -8,9 +8,6 @@ import { cashHandoverSchema } from '../schemas/cashHandoverSchema'
 import { money } from '../utils/billingDisplay'
 import { getCashHandoverError } from '../api/cashHandoverApi'
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'react-toastify'
-import { presentBillAtCounter } from '../api/billApi'
 import { CounterCashForm } from './CounterCashForm'
 
 export function CashHandoverPanel({
@@ -21,7 +18,6 @@ export function CashHandoverPanel({
   onPaid,
   paid = false,
   checkoutStatus,
-  tableSessionId,
   checkoutId,
   totalAmount,
 }: {
@@ -32,19 +28,9 @@ export function CashHandoverPanel({
   onPaid: (payment: CashPaymentResult) => void
   paid?: boolean
   checkoutStatus?: string
-  tableSessionId?: string
   checkoutId?: string | null
   totalAmount?: number
 }) {
-  const queryClient = useQueryClient()
-  const present = useMutation({
-    mutationFn: ({ sessionId, checkoutId }: { sessionId: string; checkoutId: string }) =>
-      presentBillAtCounter(sessionId, checkoutId),
-    onSuccess: (result) => {
-      if (result.checkoutStatus === 'Paid') toast.info('Hóa đơn đã thanh toán.')
-      void queryClient.invalidateQueries({ queryKey: ['cashier'] })
-    },
-  })
   const [input, setInput] = useState('')
   const { handover, confirm } = useCashHandover(
     restaurantId,
@@ -69,29 +55,16 @@ export function CashHandoverPanel({
     )
   }
   if (paid) return null
-  const canCollectAtCounter = checkoutStatus === 'Presented' || present.data?.checkoutStatus === 'Presented'
+  const canCollectAtCounter = checkoutStatus === 'Presented'
   if (handover.isSuccess && !pending && canCollectAtCounter && checkoutId && totalAmount != null) {
     return <CounterCashForm billId={billId} checkoutId={checkoutId} shiftId={shiftId} totalAmount={totalAmount} onPaid={onPaid} />
   }
 
-  if (handover.isSuccess && !pending && checkoutStatus === 'Prepared' && checkoutId && tableSessionId) {
+  if (handover.isSuccess && !pending && checkoutStatus === 'Prepared' && checkoutId) {
     return (
       <div className="space-y-3 p-5 sm:p-6">
         <h3 className="font-semibold text-slate-800">Giao phiếu tại quầy</h3>
-        <p className="text-sm text-slate-600">Sau khi giao phiếu có VietQR cho khách, xác nhận để nhập tiền mặt.</p>
-        {present.isError && (
-          <p role="alert" className="text-sm text-rose-700">{cashShiftError(present.error)}</p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={present.isPending || (present.data?.checkoutStatus === 'Paid')}
-            onClick={() => present.mutate({ sessionId: tableSessionId, checkoutId })}
-          >
-            {present.isPending ? 'Đang xác nhận…' : 'Đã giao phiếu cho khách'}
-          </button>
-        </div>
+        <p className="text-sm text-slate-600">In và giao phiếu cho khách, sau đó mở lại ô thu tiền mặt.</p>
       </div>
     )
   }

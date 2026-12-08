@@ -66,6 +66,9 @@ export function usePayOsPaymentStatus(restaurantId: string, cashShiftId: string)
           } else if (payment.isVerifiedZero) {
             finished.push(payment.paymentId)
           }
+          if ((payment.status === 'Paid' && payment.paidAt) || payment.isVerifiedZero) {
+            void client.invalidateQueries({ queryKey: ['cashier', 'joint-bill', restaurantId] })
+          }
         }
         if (finished.length) {
           setPayments((current) => {

@@ -1,10 +1,11 @@
 import type { CashPaymentResult } from '../types/types'
 import { useRef } from 'react'
 import { toast } from 'react-toastify'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getOnlineRestaurants } from '../../../customer/restaurants/api/restaurantApi'
 import { cashShiftError } from '../../shifts/api/cashShiftApi'
-import { getCashierBill } from '../api/billApi'
+import { getCashierBill, presentBillAtCounter } from '../api/billApi'
+import { getJointBill } from '../api/jointBillApi'
 import type { BillingEntry, BillingTab } from '../types/types'
 import { STATUS_NAMES, tableName } from '../utils/billingDisplay'
 import { LoyaltyPhoneForm } from './LoyaltyPhoneForm'
@@ -15,6 +16,9 @@ import { PrintPaymentSlip } from './PrintPaymentSlip'
 import { CashHandoverModal } from './CashHandoverModal'
 import { printReceipt } from '../utils/printReceipt'
 import { CashHandoverPanel } from './CashHandoverPanel'
+import { CounterCashForm } from './CounterCashForm'
+import { JointBillDraft } from './JointBillDraft'
+import { JointBillActions } from './JointBillActions'
 import type { useTableBillingList } from '../hooks/useTableBillingList'
 import type { usePrepareBill } from '../hooks/usePrepareBill'
 
@@ -40,8 +44,16 @@ export function BillingDetails({
   onWatchPayOsPayment: (paymentId: string, table: string) => void
 }) {
   const detailsRef = useRef<HTMLElement>(null)
-  const billId = selected?.billId
-  const checkoutId = selected?.checkoutId
+  const queryClient = useQueryClient()
+  const jointId = selected?.jointBillId
+  const joint = useQuery({
+    queryKey: ['cashier', 'joint-bill', restaurantId, jointId],
+    queryFn: ({ signal }) => getJointBill(restaurantId, jointId!, signal),
+    enabled: !!jointId,
+    retry: false,
+  })
+  const billId = jointId ? joint.data?.billId : selected?.billId
+  const checkoutId = jointId ? joint.data?.checkoutId : selected?.checkoutId
   const canPrepare =
     tab === 'incoming' && selected?.status === 'Submitted' && !!checkoutId
   const bill = useQuery({
@@ -64,6 +76,15 @@ export function BillingDetails({
       }
     },
   })
+  function jointActions() {
+    return joint.data && (
+      <JointBillActions key={jointId} bill={joint.data} billCode={selected?.billCode ?? null}
+        restaurantId={restaurantId} cashShiftId={cashShiftId}
+        onPrint={printBill} onWatchPayment={(paymentId) => {
+          if (selected) onWatchPayOsPayment(paymentId, `Bàn ${tableName(selected)}`)
+        }} onCancelled={() => counter?.select()} />
+    )
+  }
   const recordedAt = tab === 'paid' ? selected?.paidAt : selected?.submittedAt
   const metadata = selected
     ? [
@@ -80,7 +101,8 @@ export function BillingDetails({
     : ''
 
   async function printBill(method?: string, qrImage?: string) {
-    if (!selected || !detailsRef.current) return
+    if (!selected || !detailsRef.current || detailsRef.current.dataset.billId !== billId)
+      throw new Error('Mở lại hóa đơn để in phiếu.')
     const table = selected.tables.some((item) => item.tableCode)
       ? `Bàn ${tableName(selected)}`
       : null
@@ -94,7 +116,7 @@ export function BillingDetails({
   }
 
   return (
-    <section ref={detailsRef} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:overflow-y-auto lg:overscroll-contain">
+    <section ref={detailsRef} data-bill-id={billId ?? undefined} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:overflow-y-auto lg:overscroll-contain">
       <header className="flex items-start justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
         <div className="min-w-0 flex-1">
           <h2 className="break-words text-lg font-bold">
@@ -118,7 +140,7 @@ export function BillingDetails({
               aria-hidden="true"
               className="size-1.5 shrink-0 rounded-full bg-current"
             />
-            {tab === 'incoming' && selected.billId
+            {jointId && (selected.tableSessionIds?.length ?? 0) > 1 && tab === 'incoming' ? 'Hóa đơn chung' : tab === 'incoming' && selected.billId
               ? (selected.status === 'Prepared' ? 'Chờ giao phiếu' : 'Chờ thanh toán')
               : (STATUS_NAMES[selected.status] ?? selected.status)}
           </span>
@@ -135,22 +157,28 @@ export function BillingDetails({
         <p className="p-5 text-sm text-slate-500">
           Chọn thẻ bàn để xem hóa đơn.
         </p>
+      ) : jointId && joint.isPending ? (
+        <p role="status" className="p-5 text-sm text-slate-500">Đang tải hóa đơn chung…</p>
+      ) : jointId && joint.isError ? (
+        <div className="space-y-2 p-5">
+          <p role="alert" className="text-sm text-rose-700">{cashShiftError(joint.error)}</p>
+          <button type="button" className="btn-secondary" onClick={() => void joint.refetch()}>Thử lại</button>
+        </div>
+      ) : joint.data && (!billId || joint.data.status === 'Cancelling' || joint.data.status === 'Cancelled') ? (
+        <div className="space-y-3 p-5">
+          <p className="text-sm text-slate-600">
+            {joint.data.status === 'Cancelled' ? 'Hóa đơn đã hủy.' : 'Hóa đơn chung đang xử lý.'}
+          </p>
+          {jointActions()}
+          <button type="button" className="btn-secondary" onClick={() => void joint.refetch()}>Kiểm tra lại</button>
+        </div>
+      ) : !billId && counter ? (
+        <JointBillDraft key={selected.tableSessionId} entry={selected} counter={counter}
+          restaurantId={restaurantId} cashShiftId={cashShiftId} />
       ) : !billId ? (
         <div className="space-y-3 p-5">
           <p className="text-sm text-slate-500">Bàn này chưa có hóa đơn.</p>
-          {counter ? (
-            <>
-              {counter.prepare.isError && <p role="alert" className="text-sm text-rose-700">{cashShiftError(counter.prepare.error)}</p>}
-              <button
-                type="button"
-                className="btn-primary w-full"
-                disabled={counter.prepare.isPending || counter.bills.isFetching}
-                onClick={() => counter.prepare.mutate(selected)}
-              >
-                {counter.prepare.isPending ? 'Đang lập hóa đơn…' : 'Lập hóa đơn tại quầy'}
-              </button>
-            </>
-          ) : canPrepare && (
+          {canPrepare && (
             <>
               {prepare.isError &&
                 prepare.variables?.checkoutId === checkoutId && (
@@ -206,14 +234,22 @@ export function BillingDetails({
               restaurantId={restaurantId}
               shiftId={cashShiftId}
               adjustments={bill.data.adjustments}
-              actions={
+              actions={jointId ? jointActions() :
                 <>
                   <PrintPaymentSlip
                     billId={billId}
                     checkoutId={checkoutId}
                     cashShiftId={cashShiftId}
                     canPrintQr={selected.status === 'Prepared' || selected.status === 'Presented'}
-                    onPrint={printBill}
+                    onPrint={async (method, qrImage) => {
+                      await printBill(method, qrImage)
+                      if (!checkoutId || selected.status !== 'Prepared') return
+                      try {
+                        await presentBillAtCounter(selected.tableSessionId, checkoutId)
+                      } finally {
+                        await queryClient.invalidateQueries({ queryKey: ['cashier'] })
+                      }
+                    }}
                     onWatchPayment={(paymentId) => onWatchPayOsPayment(paymentId, `Bàn ${tableName(selected)}`)}
                   />
                   {checkoutId && (selected.status === 'Presented' || selected.status === 'Prepared') && (
@@ -237,7 +273,10 @@ export function BillingDetails({
               </button>
             </div>
           )}
-          <BillSummary bill={bill.data} paid={tab === 'paid'} />
+          <BillSummary bill={joint.data ? {
+            ...bill.data,
+            items: joint.data.preview.bill.items,
+          } : bill.data} paid={tab === 'paid'} />
           {tab === 'paid' && bill.data.status === 'Paid' && (
             <CashHandoverPanel
               key={`paid-handover:${billId}`}
@@ -258,17 +297,34 @@ export function BillingDetails({
                 currency: bill.data.currency || 'VND',
               }).format(bill.data.totalAmount)}
             >
-              <CashHandoverPanel
-                checkoutStatus={selected.status}
-                checkoutId={checkoutId}
-                tableSessionId={selected.tableSessionId}
-                totalAmount={bill.data.totalAmount}
-                billId={billId}
-                shiftId={cashShiftId}
-                registerId={cashRegisterId}
-                restaurantId={restaurantId}
-                onPaid={onPaid}
-              />
+              {joint.data ? (
+                joint.data.canPay && checkoutId ? (
+                  <CounterCashForm billId={billId} checkoutId={checkoutId} shiftId={cashShiftId}
+                    totalAmount={bill.data.totalAmount} onPaid={onPaid} />
+                ) : (
+                  <div className="space-y-2 p-5 sm:p-6">
+                    <h3 className="font-semibold text-slate-800">
+                      {joint.data.code === 'PendingReconciliation' ? 'Chờ đối soát PayOS' : 'Giao phiếu tại quầy'}
+                    </h3>
+                    <p className="text-sm text-slate-600">
+                      {joint.data.code === 'PendingReconciliation'
+                        ? 'Kiểm tra giao dịch PayOS trong chi tiết hóa đơn trước khi nhận tiền mặt.'
+                        : 'In và giao phiếu cho khách, sau đó mở lại ô thu tiền mặt.'}
+                    </p>
+                  </div>
+                )
+              ) : (
+                <CashHandoverPanel
+                  checkoutStatus={selected.status}
+                  checkoutId={checkoutId}
+                  totalAmount={bill.data.totalAmount}
+                  billId={billId}
+                  shiftId={cashShiftId}
+                  registerId={cashRegisterId}
+                  restaurantId={restaurantId}
+                  onPaid={onPaid}
+                />
+              )}
             </CashHandoverModal>
           )}
         </>
