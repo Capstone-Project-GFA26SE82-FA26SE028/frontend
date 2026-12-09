@@ -3,6 +3,22 @@ export const clock = (n: number) =>
     hour: '2-digit',
     minute: '2-digit',
   })
+
+export function formatOrderCode(
+  orderNumber: string,
+  tableCode?: string | null,
+) {
+  const trimmed = orderNumber.trim()
+  const short =
+    (trimmed.startsWith('ORD-') || trimmed.startsWith('TR-')) &&
+    trimmed.length > 12
+      ? `#${trimmed.slice(-6).toUpperCase()}`
+      : trimmed
+  if (tableCode?.trim()) {
+    return `Bàn ${tableCode.trim()} · ${short}`
+  }
+  return short
+}
 export const dateTime = (n: number) =>
   Number.isFinite(n)
     ? new Date(n).toLocaleString('vi-VN')

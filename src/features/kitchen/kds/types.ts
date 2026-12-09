@@ -74,6 +74,7 @@ export type KitchenTask = {
   kitchenStationId: string
   kitchenStationName: string
   orderNumber: string
+  tableCode?: string | null
   channel?: string
   tableSessionId: string | null
   orderId: string

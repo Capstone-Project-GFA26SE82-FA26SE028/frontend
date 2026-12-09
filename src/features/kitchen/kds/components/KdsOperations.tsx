@@ -2,9 +2,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Icon } from '../../../../components/Icon/Icon'
 import { Modal } from '../../../../components/Modal/Modal'
+import { KdsNoteBox } from './KdsNoteBox'
 import { RecipeModal } from './RecipeModal'
+import { kdsPriorityPresets, kdsRemakePresets } from '../constants'
 import { useKds } from '../hooks/useKds'
-import { matches, clock } from '../utils/format'
+import { matches, clock, formatOrderCode } from '../utils/format'
 import { kdsApi, kdsError, kdsReadPolicy, kdsPollInterval } from '../api/kdsApi'
 
 type KdsOperationsProps = {
@@ -21,11 +23,14 @@ export function KdsOperations({
   onToggleFocus,
   lateCount = 0,
 }: KdsOperationsProps = {}) {
-  const { tasks, items, summary, batches, run, pending, stationId } = useKds()
+  const { tasks, items, batches, run, pending, stationId } = useKds()
   const [showBatchModal, setShowBatchModal] = useState(false)
   const [showFireModal, setShowFireModal] = useState(false)
   const [showActionModal, setShowActionModal] = useState(false)
   const [showMenuModal, setShowMenuModal] = useState(false)
+  const [excludedBatchTaskIds, setExcludedBatchTaskIds] = useState<
+    Record<string, boolean>
+  >({})
 
   // State cho Dish Action Modal
   const [selectedTaskId, setSelectedTaskId] = useState('')
@@ -67,10 +72,49 @@ export function KdsOperations({
     (t) => showHistory || !['Served', 'Cancelled'].includes(t.status),
   )
 
-  // Danh sách các món đang nấu để có thể hoàn thành mẻ
-  const cookingItemIds = [
-    ...new Set(tasks.filter((t) => t.status === 'Cooking').map((t) => t.itemId)),
-  ]
+  // Nhóm các món đang nấu theo (món + ghi chú + topping) để không trộn lẫn yêu cầu riêng
+  const cookingGroups = Object.values(
+    tasks
+      .filter((t) => t.status === 'Cooking')
+      .reduce<
+        Record<
+          string,
+          {
+            key: string
+            itemName: string
+            variantNote: string
+            tasks: typeof tasks
+            totalQty: number
+          }
+        >
+      >((acc, t) => {
+        const notePart = (t.note || '').trim().toLowerCase()
+        const optPart = [...(t.options || [])]
+          .sort((a, b) => a.optionId.localeCompare(b.optionId))
+          .map((o) => `${o.optionId}:${o.quantity}`)
+          .join('|')
+        const key = `${t.itemId}::${notePart}::${optPart}`
+        const variantNote = [
+          t.note?.trim(),
+          ...(t.options || []).map((o) => `${o.quantity} × ${o.name}`),
+        ]
+          .filter(Boolean)
+          .join('\n')
+
+        if (!acc[key]) {
+          acc[key] = {
+            key,
+            itemName: t.nameSnapshot,
+            variantNote,
+            tasks: [],
+            totalQty: 0,
+          }
+        }
+        acc[key].tasks.push(t)
+        acc[key].totalQty += t.quantity
+        return acc
+      }, {}),
+  )
 
   // Số lượng món đang Hold
   const holdTasks = tasks.filter((t) => t.status === 'Hold')
@@ -125,62 +169,62 @@ export function KdsOperations({
 
   return (
     <>
-      {/* Quick Action Toolbar - Tinh gọn, hợp nhất đồng hồ và nút toàn màn hình */}
+      {/* Quick Action Toolbar - Tối giản cho màn hình cảm ứng */}
       <section
         aria-label="Điều phối bếp tiện gọn"
-        className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 shadow-2xs"
+        className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-3 py-2 shadow-2xs"
       >
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Đồng hồ và Trạng thái hàng chờ */}
           {now !== undefined && (
-            <div className="flex items-center gap-1.5 border-r border-slate-200 pr-2 sm:mr-1">
-              <span className="flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs font-black tabular-nums text-slate-800">
-                <Icon name="clock" size={13} className="text-emerald-700" />
+            <div className="flex items-center gap-2 border-r border-slate-200 pr-2.5">
+              <span className="flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-sm font-black tabular-nums text-slate-900">
+                <Icon name="clock" size={16} className="text-emerald-700" />
                 {clock(now)}
               </span>
 
               {lateCount > 0 ? (
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
-                  <span className="size-1.5 rounded-full bg-rose-600 animate-pulse" />
+                <span className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-rose-100 px-3 text-xs font-extrabold text-rose-800 sm:text-sm">
+                  <span className="size-2 rounded-full bg-rose-600 animate-pulse" />
                   {lateCount} trễ
                 </span>
               ) : (
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                  <span className="size-1.5 rounded-full bg-emerald-600" />
-                  Ổn định
+                <span className="hidden sm:inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-50 px-3 text-xs font-bold text-emerald-800">
+                  <span className="size-2 rounded-full bg-emerald-600" />
+                  Đúng hạn
                 </span>
               )}
             </div>
           )}
 
-          {/* Nút Tình trạng thực đơn & Kho nguyên liệu (Nổi bật nhất, vị trí đầu tiên) */}
+          {/* Nút Tình trạng thực đơn & Kho nguyên liệu */}
           <button
             type="button"
             onClick={() => setShowMenuModal(true)}
-            className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-all active:scale-[0.98] ${
+            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition-all active:scale-[0.97] ${
               outOfStockCount > 0 || zeroStockIngredients.length > 0
                 ? 'border-amber-300 bg-amber-50 text-amber-900 shadow-xs hover:bg-amber-100'
-                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
             }`}
           >
             <Icon
               name="store"
-              size={15}
+              size={17}
               className={
                 outOfStockCount > 0 || zeroStockIngredients.length > 0
                   ? 'text-amber-700'
-                  : 'text-slate-500'
+                  : 'text-slate-600'
               }
             />
-            <span>Thực đơn & Kho</span>
+            <span>Báo hết & Kho</span>
             {outOfStockCount > 0 && (
-              <span className="flex items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-                Hết {outOfStockCount}
+              <span className="flex items-center justify-center rounded-full bg-rose-600 px-2 py-0.5 text-xs font-extrabold text-white">
+                {outOfStockCount}
               </span>
             )}
             {zeroStockIngredients.length > 0 && (
-              <span className="flex items-center justify-center rounded-full border border-rose-300 bg-rose-100 px-1.5 py-0.5 text-[10px] font-extrabold text-rose-800">
-                ⚠️ {zeroStockIngredients.length} NL cạn
+              <span className="flex items-center justify-center rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-xs font-extrabold text-rose-800">
+                {zeroStockIngredients.length} cạn
               </span>
             )}
           </button>
@@ -189,12 +233,16 @@ export function KdsOperations({
           <button
             type="button"
             onClick={() => setShowBatchModal(true)}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1 text-xs font-bold text-emerald-900 transition-all hover:bg-emerald-100 hover:shadow-xs active:scale-[0.98]"
+            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition-all active:scale-[0.97] ${
+              batches.length > 0
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-900 shadow-xs hover:bg-emerald-100'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
           >
-            <Icon name="grid" size={15} className="text-emerald-700" />
-            <span>Nấu theo mẻ</span>
+            <Icon name="grid" size={17} className="text-emerald-700" />
+            <span>Gom mẻ</span>
             {batches.length > 0 && (
-              <span className="flex size-4.5 items-center justify-center rounded-full bg-emerald-700 text-[10px] font-extrabold text-white">
+              <span className="flex size-5 items-center justify-center rounded-full bg-emerald-700 text-xs font-extrabold text-white">
                 {batches.length}
               </span>
             )}
@@ -215,20 +263,20 @@ export function KdsOperations({
               }
               setShowFireModal(true)
             }}
-            className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-all active:scale-[0.98] ${
+            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition-all active:scale-[0.97] ${
               holdTasks.length > 0
                 ? 'border-violet-300 bg-violet-50 text-violet-900 shadow-xs hover:bg-violet-100'
-                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             }`}
           >
             <Icon
               name="fire"
-              size={15}
-              className={holdTasks.length > 0 ? 'text-violet-600' : 'text-slate-400'}
+              size={17}
+              className={holdTasks.length > 0 ? 'text-violet-600' : 'text-slate-500'}
             />
-            <span>Lên đợt món</span>
+            <span>Lên đợt</span>
             {holdTasks.length > 0 && (
-              <span className="flex size-4.5 items-center justify-center rounded-full bg-violet-600 text-[10px] font-extrabold text-white">
+              <span className="flex size-5 items-center justify-center rounded-full bg-violet-600 text-xs font-extrabold text-white">
                 {holdTasks.length}
               </span>
             )}
@@ -238,35 +286,28 @@ export function KdsOperations({
           <button
             type="button"
             onClick={() => setShowActionModal(true)}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 transition-all hover:bg-slate-50 active:scale-[0.97]"
           >
-            <Icon name="settings" size={15} className="text-slate-500" />
-            <span>Ưu tiên & Làm lại</span>
+            <Icon name="settings" size={17} className="text-slate-600" />
+            <span>Ưu tiên / Làm lại</span>
           </button>
         </div>
 
-        {/* Khối bên phải: Nấu TB & Nút Toàn màn hình */}
+        {/* Khối bên phải: Nút Toàn màn hình lớn cho tablet/touch */}
         <div className="flex items-center gap-2">
-          {summary && (
-            <span className="hidden lg:flex items-center gap-1 rounded-lg bg-slate-100/80 px-2 py-1 text-[11px] font-medium text-slate-700">
-              <Icon name="clock" size={13} className="text-slate-500" />
-              Nấu TB: <strong className="text-slate-900">{summary.avgCookingTimeMinutes.toFixed(1)}p</strong>
-            </span>
-          )}
-
           {onToggleFocus && (
             <button
               type="button"
               onClick={onToggleFocus}
               aria-pressed={focus}
-              className={`flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-all active:scale-95 ${
+              className={`flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition-all active:scale-95 ${
                 focus
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                  : 'border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50'
+                  : 'border-slate-200/90 bg-white text-slate-800 hover:bg-slate-50'
               }`}
             >
-              <Icon name={focus ? 'close' : 'monitor'} size={14} />
-              <span>{focus ? 'Thoát toàn màn hình' : 'Toàn màn hình'}</span>
+              <Icon name={focus ? 'close' : 'monitor'} size={17} />
+              <span>{focus ? 'Thoát' : 'Toàn màn hình'}</span>
             </button>
           )}
         </div>
@@ -276,7 +317,7 @@ export function KdsOperations({
       {showBatchModal && (
         <Modal
           title="Điều phối nấu theo mẻ"
-          subtitle={`Gom ${batches.length} nhóm món giống nhau từ các bàn để chế biến cùng lúc`}
+          subtitle="Tự tách riêng món có ghi chú/topping khác nhau để không nấu lẫn"
           size="wide"
           onClose={() => setShowBatchModal(false)}
         >
@@ -285,7 +326,7 @@ export function KdsOperations({
             <div>
               <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
                 <span className="flex size-2 rounded-full bg-amber-500" />
-                Mẻ món đang chờ bắt đầu ({batches.length} mẻ)
+                Nhóm món đang chờ ({batches.length} nhóm)
               </h3>
               {batches.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
@@ -293,94 +334,155 @@ export function KdsOperations({
                 </div>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {batches.map((batch) => (
-                    <div
-                      key={`${batch.kitchenStationId}-${batch.itemId}`}
-                      className="flex flex-col justify-between rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 transition-all hover:border-amber-300"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <h4 className="text-base font-bold text-slate-900">
-                            {batch.itemName}
-                          </h4>
-                          <span className="inline-flex items-center rounded-lg bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-900">
-                            {batch.totalQuantity} phần
-                          </span>
-                        </div>
-                        <ul className="mt-2.5 space-y-1 text-xs text-slate-600">
-                          {batch.tasks.map((t) => (
-                            <li key={t.kitchenTaskId} className="flex items-center justify-between">
-                              <span className="font-semibold text-slate-700">
-                                {t.orderNumber}
-                              </span>
-                              <span>
-                                {t.quantity} phần {t.note && `(${t.note})`}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={pending || !batch.tasks.length}
-                        onClick={async () => {
-                          await run({
-                            type: 'batch',
-                            action: 'start',
-                            taskIds: batch.tasks.map((t) => t.kitchenTaskId),
-                          })
-                        }}
-                        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-600 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-amber-700 disabled:opacity-50"
+                  {batches.map((batch) => {
+                    const batchNote = batch.tasks[0]?.note || ''
+                    const selectedTasks = batch.tasks.filter(
+                      (t) => !excludedBatchTaskIds[t.kitchenTaskId],
+                    )
+                    const selectedQty = selectedTasks.reduce(
+                      (sum, t) => sum + t.quantity,
+                      0,
+                    )
+                    return (
+                      <div
+                        key={`${batch.kitchenStationId}-${batch.itemId}-${batch.tasks.map((t) => t.kitchenTaskId).join(',')}`}
+                        className={`flex flex-col justify-between rounded-2xl border p-4 transition-all ${
+                          batchNote
+                            ? 'border-amber-300 bg-amber-50/60'
+                            : 'border-emerald-200/80 bg-emerald-50/30'
+                        }`}
                       >
-                        <Icon name="fire" size={16} />
-                        Bắt đầu nấu cả mẻ ({batch.totalQuantity} phần)
-                      </button>
-                    </div>
-                  ))}
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <h4 className="text-base font-extrabold text-slate-900">
+                                {batch.itemName}
+                              </h4>
+                              <span
+                                className={`mt-1 inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                  batchNote
+                                    ? 'bg-amber-200/80 text-amber-950'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {batchNote ? 'Nấu riêng theo yêu cầu' : 'Chuẩn công thức'}
+                              </span>
+                            </div>
+                            <span className="inline-flex shrink-0 items-center rounded-xl bg-slate-900 px-2.5 py-1 text-xs font-black text-white">
+                              {batch.totalQuantity} phần
+                            </span>
+                          </div>
+
+                          {batchNote && <KdsNoteBox note={batchNote} className="mt-2.5" />}
+
+                          <div className="mt-3 space-y-1.5">
+                            {batch.tasks.map((t) => {
+                              const checked = !excludedBatchTaskIds[t.kitchenTaskId]
+                              const matchedTask = tasks.find(
+                                (item) => item.kitchenTaskId === t.kitchenTaskId,
+                              )
+                              const orderLabel = formatOrderCode(
+                                matchedTask?.orderNumber || t.orderNumber,
+                                matchedTask?.tableCode,
+                              )
+                              return (
+                                <label
+                                  key={t.kitchenTaskId}
+                                  title={t.orderNumber}
+                                  className={`flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs transition-colors ${
+                                    checked
+                                      ? 'border-slate-200 bg-white text-slate-800'
+                                      : 'border-slate-200/60 bg-slate-100/70 text-slate-400 line-through'
+                                  }`}
+                                >
+                                  <span className="flex min-w-0 items-center gap-2 font-bold">
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={() =>
+                                        setExcludedBatchTaskIds((prev) => ({
+                                          ...prev,
+                                          [t.kitchenTaskId]: checked,
+                                        }))
+                                      }
+                                      className="size-4 shrink-0 rounded text-emerald-700"
+                                    />
+                                    <span className="truncate">{orderLabel}</span>
+                                  </span>
+                                  <span className="shrink-0 font-extrabold">
+                                    ×{t.quantity} phần
+                                  </span>
+                                </label>
+                              )
+                            })}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={pending || !selectedTasks.length}
+                          onClick={async () => {
+                            await run({
+                              type: 'batch',
+                              action: 'start',
+                              taskIds: selectedTasks.map((t) => t.kitchenTaskId),
+                            })
+                          }}
+                          className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-600 py-2.5 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-amber-700 active:scale-[0.98] disabled:opacity-50"
+                        >
+                          <Icon name="fire" size={17} />
+                          {selectedQty > 0
+                            ? `Bắt đầu nấu (${selectedQty} phần)`
+                            : 'Chọn ít nhất 1 đơn'}
+                        </button>
+                      </div>
+                    )
+                  })}
                 </div>
               )}
             </div>
 
             {/* Nhóm món đang nấu dở có thể hoàn thành mẻ */}
-            {cookingItemIds.length > 0 && (
+            {cookingGroups.length > 0 && (
               <div className="border-t border-slate-100 pt-5">
                 <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
                   <span className="flex size-2 rounded-full bg-sky-500" />
-                  Món đang chế biến ({cookingItemIds.length} nhóm)
+                  Đang nấu ({cookingGroups.length} nhóm)
                 </h3>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {cookingItemIds.map((id) => {
-                    const lines = tasks.filter((t) => t.itemId === id && t.status === 'Cooking')
-                    const totalQty = lines.reduce((n, t) => n + t.quantity, 0)
-                    return (
-                      <div
-                        key={id}
-                        className="flex items-center justify-between rounded-xl border border-sky-200/80 bg-sky-50/40 p-4"
-                      >
-                        <div>
-                          <p className="font-bold text-slate-900">{lines[0]?.nameSnapshot}</p>
-                          <p className="text-xs text-sky-800 font-medium">
-                            {totalQty} phần đang nấu ({lines.length} đơn)
-                          </p>
+                  {cookingGroups.map((group) => (
+                    <div
+                      key={group.key}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-sky-200/80 bg-sky-50/40 p-4"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-extrabold text-slate-900">{group.itemName}</p>
+                          <span className="rounded-lg bg-sky-100 px-2 py-0.5 text-xs font-extrabold text-sky-900">
+                            {group.totalQty} phần ({group.tasks.length} đơn)
+                          </span>
                         </div>
-                        <button
-                          type="button"
-                          disabled={pending}
-                          onClick={async () => {
-                            await run({
-                              type: 'batch',
-                              action: 'complete',
-                              taskIds: lines.map((t) => t.kitchenTaskId),
-                            })
-                          }}
-                          className="flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-sky-700 disabled:opacity-50"
-                        >
-                          <Icon name="check" size={15} />
-                          Xong cả mẻ
-                        </button>
+                        {group.variantNote && (
+                          <KdsNoteBox note={group.variantNote} className="mt-2.5" />
+                        )}
                       </div>
-                    )
-                  })}
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={async () => {
+                          await run({
+                            type: 'batch',
+                            action: 'complete',
+                            taskIds: group.tasks.map((t) => t.kitchenTaskId),
+                          })
+                        }}
+                        className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-sky-700 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        <Icon name="check" size={16} />
+                        Xong nhóm này ({group.totalQty} phần)
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
@@ -512,7 +614,7 @@ export function KdsOperations({
                 <option value="">-- Bấm để chọn món cần xử lý --</option>
                 {selectableTasks.map((t) => (
                   <option key={t.kitchenTaskId} value={t.kitchenTaskId}>
-                    {t.orderNumber} · {t.nameSnapshot} × {t.quantity} [{t.status}]
+                    {formatOrderCode(t.orderNumber, t.tableCode)} · {t.nameSnapshot} × {t.quantity} [{t.status}]
                   </option>
                 ))}
               </select>
@@ -560,60 +662,59 @@ export function KdsOperations({
                   </div>
                 )}
 
-                {/* Khối 1: Đổi mức ưu tiên */}
+                {/* Khối 1: Đổi mức ưu tiên (1 chạm) */}
                 <div className="border-t border-slate-200/80 pt-3">
-                  <label className="block text-xs font-bold text-slate-700">Điều chỉnh mức ưu tiên:</label>
-                  <div className="mt-2 flex items-center gap-2">
-                    {[
-                      { label: 'Thường (0)', val: 0 },
-                      { label: 'Ưu tiên (10)', val: 10 },
-                      { label: 'Khẩn cấp (50)', val: 50 },
-                    ].map((p) => (
+                  <label className="block text-sm font-bold text-slate-800">Điều chỉnh mức ưu tiên:</label>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    {kdsPriorityPresets.map((p) => (
                       <button
                         key={p.val}
                         type="button"
-                        onClick={() => setPriorityInput(String(p.val))}
-                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        disabled={pending}
+                        onClick={async () => {
+                          setPriorityInput(String(p.val))
+                          await run({
+                            type: 'priority',
+                            id: task.kitchenTaskId,
+                            priority: p.val,
+                          })
+                        }}
+                        className={`min-h-11 rounded-xl px-4 py-2 text-sm font-bold transition-all active:scale-95 ${
                           Number(priorityInput) === p.val
-                            ? 'bg-slate-800 text-white'
+                            ? 'bg-slate-900 text-white shadow-xs'
                             : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                         }`}
                       >
-                        {p.label}
+                        {p.label} ({p.val})
                       </button>
                     ))}
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-20 rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-center font-bold outline-none focus:border-emerald-500"
-                      value={priorityInput}
-                      onChange={(e) => setPriorityInput(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      disabled={pending || !priorityInput.trim()}
-                      onClick={async () => {
-                        await run({
-                          type: 'priority',
-                          id: task.kitchenTaskId,
-                          priority: Number(priorityInput),
-                        })
-                      }}
-                      className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
-                    >
-                      Lưu ưu tiên
-                    </button>
                   </div>
                 </div>
 
-                {/* Khối 2: Làm lại món (Remake) */}
+                {/* Khối 2: Làm lại món (Remake) - Có chip chọn nhanh */}
                 {task.channel !== 'Takeaway' && (
                   <div className="border-t border-slate-200/80 pt-3">
-                    <label className="block text-xs font-bold text-rose-800">
+                    <label className="block text-sm font-bold text-rose-800">
                       Làm lại món do sự cố bếp:
                     </label>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {kdsRemakePresets.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setRemakeReason(preset)}
+                          className={`min-h-10 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all active:scale-95 ${
+                            remakeReason === preset
+                              ? 'border-rose-400 bg-rose-50 text-rose-800'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
                     <form
-                      className="mt-2 flex gap-2"
+                      className="mt-2.5 flex flex-col gap-2 sm:flex-row"
                       onSubmit={async (e) => {
                         e.preventDefault()
                         if (remakeReason.trim()) {
@@ -632,17 +733,17 @@ export function KdsOperations({
                     >
                       <input
                         required
-                        placeholder="Nhập lý do làm lại món (ví dụ: Cháy món, khách đổi ý, sai định lượng...)"
-                        className="flex-1 rounded-xl border border-rose-200 bg-white p-2.5 text-xs text-slate-800 outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                        placeholder="Hoặc nhập lý do khác…"
+                        className="min-h-11 flex-1 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-sm text-slate-800 outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
                         value={remakeReason}
                         onChange={(e) => setRemakeReason(e.target.value)}
                       />
                       <button
                         type="submit"
                         disabled={pending || !remakeReason.trim()}
-                        className="flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-700 disabled:opacity-50"
+                        className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2 text-sm font-bold text-white shadow-xs hover:bg-rose-700 active:scale-95 disabled:opacity-50"
                       >
-                        <Icon name="refresh" size={14} />
+                        <Icon name="refresh" size={16} />
                         Làm lại ngay
                       </button>
                     </form>
