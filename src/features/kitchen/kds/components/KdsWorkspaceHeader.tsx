@@ -64,12 +64,17 @@ export function KdsWorkspaceHeader() {
       <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
         <select
           aria-label="Trạm bếp"
+          title={
+            stations.length <= 1
+              ? 'Trạm bếp được phân công cố định cho tài khoản này'
+              : 'Chọn trạm bếp được phân công'
+          }
           value={stationId}
-          disabled={pending || !stations.length}
+          disabled={pending || stations.length <= 1}
           onChange={(event) => setStationId(event.target.value)}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 sm:max-w-56"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 disabled:bg-slate-50 disabled:text-slate-600 sm:max-w-56"
         >
-          {!stations.length && <option value="">Chưa có trạm bếp</option>}
+          {!stations.length && <option value="">Chưa được phân công bếp</option>}
           {stations.map((station) => (
             <option
               key={station.kitchenStationId}

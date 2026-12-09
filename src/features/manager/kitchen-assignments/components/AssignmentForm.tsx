@@ -1,10 +1,15 @@
 import { useState } from 'react'
 import { buttonClass, inputClass, primaryClass } from '../constants/assignment'
 import { employeeName } from '../utils/assignment'
-import type { AssignmentRow, KitchenEmployee } from '../types/assignment'
+import type {
+  AssignmentRow,
+  KitchenAssignment,
+  KitchenEmployee,
+} from '../types/assignment'
 
 export function AssignmentForm({
   row,
+  replacing,
   employees,
   pending,
   error,
@@ -12,6 +17,7 @@ export function AssignmentForm({
   onClose,
 }: {
   row: AssignmentRow
+  replacing?: KitchenAssignment
   employees: KitchenEmployee[]
   pending: boolean
   error?: string
@@ -19,8 +25,9 @@ export function AssignmentForm({
   onClose: () => void
 }) {
   const [userId, setUserId] = useState('')
+  const assignedIds = new Set(row.assignments.map((item) => item.userId))
   const choices = employees.filter(
-    (employee) => employee.userId !== row.assignment?.userId,
+    (employee) => !assignedIds.has(employee.userId),
   )
   return (
     <form
@@ -34,9 +41,9 @@ export function AssignmentForm({
         Trạm <strong>{row.kitchenStationName}</strong> ({row.kitchenStationCode}
         )
       </p>
-      {row.assignment && (
+      {replacing && (
         <p className="text-sm">
-          Đang phụ trách: {employeeName(row.assignment.employee)}
+          Đang thay thế: <strong>{employeeName(replacing.employee)}</strong>
         </p>
       )}
       <label className="block space-y-2 text-sm font-medium">
@@ -64,8 +71,9 @@ export function AssignmentForm({
         </p>
       )}
       <p className="text-sm text-slate-500">
-        Mỗi trạm có một người phụ trách. Không thể đổi người khi trạm còn món
-        đang chế biến.
+        {replacing
+          ? 'Nếu trạm chỉ còn một người phụ trách, không thể đổi khi còn món đang chế biến.'
+          : 'Có thể phân công nhiều đầu bếp cùng phụ trách một trạm để xử lý đơn song song.'}
       </p>
       {error && (
         <p role="alert" className="text-sm text-rose-700">
@@ -87,9 +95,11 @@ export function AssignmentForm({
         >
           {pending
             ? 'Đang lưu…'
-            : row.assignment
+            : replacing
               ? 'Đổi người phụ trách'
-              : 'Phân công'}
+              : row.assignments.length > 0
+                ? 'Thêm đầu bếp'
+                : 'Phân công'}
         </button>
       </div>
     </form>

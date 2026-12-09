@@ -131,24 +131,27 @@ test('kitchen assignments preserve paging, employee eligibility and concurrent w
       [station, { ...station, kitchenStationId: nextId }],
       [assignment],
     )
-    assert.equal(rows[0].assignment.userId, userId)
-    assert.equal(rows[1].assignment, undefined)
+    assert.equal(rows[0].assignments[0].userId, userId)
+    assert.deepEqual(rows[1].assignments, [])
     assert.equal(employeeName({ ...employee, fullName: '' }), 'cook')
     assert.ok(matchesAssignment('Bếp nóng Nguyễn An', 'bep nong'))
     const html = renderToString(
       React.createElement(AssignmentTable, {
         rows,
         disabled: false,
-        onEdit() {},
+        onAdd() {},
+        onReplace() {},
         onRemove() {},
       }),
     )
     assert.ok(html.includes('Nguyễn An'))
     assert.ok(html.includes('Chưa phân công'))
-    assert.ok(html.includes('Gỡ phân công'))
+    assert.ok(html.includes('Thêm đầu bếp'))
+    assert.ok(html.includes('Đổi người'))
     const form = renderToString(
       React.createElement(AssignmentForm, {
         row: rows[0],
+        replacing: assignment,
         employees: [employee],
         pending: false,
         onSave() {},
@@ -158,7 +161,7 @@ test('kitchen assignments preserve paging, employee eligibility and concurrent w
     assert.ok(form.includes('Chưa có nhân viên bếp phù hợp'))
     assert.ok(
       !form.includes(`value="${userId}"`),
-      'current employee is not a replacement choice',
+      'already-assigned employee is not a choice',
     )
   } finally {
     await server.close()

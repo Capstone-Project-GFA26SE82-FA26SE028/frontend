@@ -21,7 +21,7 @@ import {
 } from '../utils/assignment'
 import { AssignmentForm } from '../components/AssignmentForm'
 import { AssignmentTable } from '../components/AssignmentTable'
-import type { AssignmentRow } from '../types/assignment'
+import type { AssignmentRow, KitchenAssignment } from '../types/assignment'
 
 export function KitchenAssignmentsPage() {
   const user = useAppSelector((s) => s.auth.session?.user)
@@ -34,7 +34,8 @@ function AssignmentsWorkspace() {
   const [page, setPage] = useState(1)
   const [target, setTarget] = useState<{
     row: AssignmentRow
-    remove: boolean
+    replacing?: KitchenAssignment
+    removing?: KitchenAssignment
   } | null>(null)
   const [notice, setNotice] = useState('')
   const m = useKitchenAssignments(() => {
@@ -45,11 +46,15 @@ function AssignmentsWorkspace() {
   const filtered = rows.filter(
     (row) =>
       matchesAssignment(
-        `${row.kitchenStationCode} ${row.kitchenStationName} ${employeeName(row.assignment?.employee)} ${row.assignment?.employee?.email || ''}`,
+        `${row.kitchenStationCode} ${row.kitchenStationName} ${row.assignments
+          .map((item) => `${employeeName(item.employee)} ${item.employee?.email || ''}`)
+          .join(' ')}`,
         search,
       ) &&
       (status === '' ||
-        (status === 'assigned' ? !!row.assignment : !row.assignment)),
+        (status === 'assigned'
+          ? row.assignments.length > 0
+          : row.assignments.length === 0)),
   )
   const currentPage = Math.min(
     page,
@@ -61,17 +66,20 @@ function AssignmentsWorkspace() {
     .map((q) => assignmentError(q.error))
   const loading = queries.some((q) => q.isPending)
   const refreshing = queries.some((q) => q.isFetching)
-  const open = (row: AssignmentRow, remove: boolean) => {
+  const open = (
+    row: AssignmentRow,
+    options?: { replacing?: KitchenAssignment; removing?: KitchenAssignment },
+  ) => {
     m.mutation.reset()
     setNotice('')
-    setTarget({ row, remove })
+    setTarget({ row, ...options })
   }
   return (
     <>
       <PageHeading
         eyebrow="Thiết lập bếp"
         title="Phân công nhân viên bếp"
-        description="Chọn người phụ trách từng trạm để nhận thông báo món mới và điều phối chế biến."
+        description="Phân công một hoặc nhiều đầu bếp phụ trách từng trạm để nhận thông báo món mới và điều phối chế biến song song."
       />
       <nav aria-label="Thiết lập bếp" className="mb-5 flex flex-wrap gap-3">
         {[
@@ -101,10 +109,14 @@ function AssignmentsWorkspace() {
           <div className="mb-5 grid gap-3 sm:grid-cols-3">
             {[
               ['Tổng trạm', rows.length],
-              ['Đã phân công', rows.filter((r) => r.assignment).length],
+              [
+                'Trạm đã phân công',
+                rows.filter((r) => r.assignments.length > 0).length,
+              ],
               [
                 'Trạm hoạt động chưa có người',
-                rows.filter((r) => r.isActive && !r.assignment).length,
+                rows.filter((r) => r.isActive && r.assignments.length === 0)
+                  .length,
               ],
             ].map(([label, value]) => (
               <Panel key={label} className="p-5">
@@ -176,8 +188,9 @@ function AssignmentsWorkspace() {
                     currentPage * ASSIGNMENT_PAGE_SIZE,
                   )}
                   disabled={m.mutation.isPending || refreshing}
-                  onEdit={(row) => open(row, false)}
-                  onRemove={(row) => open(row, true)}
+                  onAdd={(row) => open(row)}
+                  onReplace={(row, replacing) => open(row, { replacing })}
+                  onRemove={(row, removing) => open(row, { removing })}
                 />
                 <Pagination
                   total={filtered.length}
@@ -193,26 +206,27 @@ function AssignmentsWorkspace() {
       {target && (
         <Modal
           title={
-            target.remove
+            target.removing
               ? 'Gỡ phân công bếp?'
-              : target.row.assignment
+              : target.replacing
                 ? 'Đổi người phụ trách'
-                : 'Phân công nhân viên'
+                : target.row.assignments.length > 0
+                  ? 'Thêm đầu bếp cho trạm'
+                  : 'Phân công nhân viên'
           }
           onClose={() => {
             if (!m.mutation.isPending) setTarget(null)
           }}
         >
-          {target.remove ? (
+          {target.removing ? (
             <div className="space-y-4 p-6">
               <p>
-                Gỡ {employeeName(target.row.assignment?.employee)} khỏi trạm{' '}
+                Gỡ {employeeName(target.removing.employee)} khỏi trạm{' '}
                 {target.row.kitchenStationName}?
               </p>
               <p className="text-sm text-slate-500">
-                Chỉ gỡ được khi trạm không còn món chờ hoặc đang chế biến. Trạm
-                chưa có người sẽ chưa nhận được thông báo món mới cho người phụ
-                trách.
+                Nếu trạm chỉ còn một người phụ trách, chỉ gỡ được khi trạm không
+                còn món chờ hoặc đang chế biến.
               </p>
               {m.mutation.isError && (
                 <p role="alert" className="text-sm text-rose-700">
@@ -233,11 +247,11 @@ function AssignmentsWorkspace() {
                   className={primaryClass}
                   disabled={m.mutation.isPending}
                   onClick={() => {
-                    if (target.row.assignment)
+                    if (target.removing)
                       m.mutation.mutate({
                         kind: 'remove',
                         stationId: target.row.kitchenStationId,
-                        expectedUserId: target.row.assignment.userId,
+                        expectedUserId: target.removing.userId,
                       })
                   }}
                 >
@@ -248,6 +262,7 @@ function AssignmentsWorkspace() {
           ) : (
             <AssignmentForm
               row={target.row}
+              replacing={target.replacing}
               employees={m.employees.data || []}
               pending={m.mutation.isPending}
               error={
@@ -261,7 +276,7 @@ function AssignmentsWorkspace() {
                   kind: 'save',
                   stationId: target.row.kitchenStationId,
                   userId,
-                  expectedUserId: target.row.assignment?.userId,
+                  expectedUserId: target.replacing?.userId,
                 })
               }
             />

@@ -4,11 +4,15 @@ import { KdsBoard } from '../components/KdsBoard'
 import { KdsFeedback } from '../components/KdsFeedback'
 import { KdsDishDetailModal } from '../components/KdsDishDetailModal'
 import { RecipeModal } from '../components/RecipeModal'
+import { useKds } from '../hooks/useKds'
 import { useKdsBoard } from '../hooks/useKdsBoard'
 
 export function KdsPage() {
+  const { stations, loading, errors, tickets } = useKds()
   const m = useKdsBoard()
   const lateCount = m.active.filter(m.late).length
+  const unassigned =
+    !loading && !errors.length && stations.length === 0 && tickets.length === 0
 
   return (
     <div
@@ -44,6 +48,16 @@ export function KdsPage() {
           orders={m.orders}
         />
       </div>
+
+      {unassigned && (
+        <div
+          role="status"
+          className="mb-2 shrink-0 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
+        >
+          Tài khoản bếp này chưa được phân công vào trạm bếp nào. Vui lòng liên
+          hệ Quản lý để được phân công trạm làm việc.
+        </div>
+      )}
 
       {/* 3. Bảng KDS Kanban - Chiếm trọn 100% không gian còn lại. Màn hình CỐ ĐỊNH, CHỈ cuộn bên trong mỗi ô */}
       <div className="flex-1 min-h-0 overflow-hidden">
