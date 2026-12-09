@@ -88,8 +88,16 @@ export function KdsPage() {
         <KdsDishDetailModal
           ticket={m.selectedTicket}
           dish={m.selectedDish}
+          pending={m.pending}
+          canRemake={m.selectedTaskChannel !== 'Takeaway'}
           onClose={() => m.setSelected('')}
           onRecipe={m.setRecipeId}
+          onPriority={(priority) =>
+            m.run({ type: 'priority', id: m.selectedTicket!.id, priority })
+          }
+          onRemake={(reason) =>
+            m.run({ type: 'remake', id: m.selectedTicket!.id, reason })
+          }
         />
       )}
 

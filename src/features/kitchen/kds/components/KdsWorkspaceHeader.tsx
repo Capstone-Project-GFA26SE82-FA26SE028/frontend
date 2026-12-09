@@ -45,45 +45,43 @@ export function KdsWorkspaceHeader() {
         <BrandLogo compact />
       </Link>
       <div className="min-w-0 flex-1">
-        <nav
-          aria-label="Đường dẫn điều hướng"
-          className="flex items-center gap-1.5 text-sm leading-5"
-        >
-          <Link to="/kitchen" className="text-slate-500 hover:text-emerald-700">
-            DineLink
-          </Link>
-          <Icon name="chevron" size={12} className="text-slate-400" />
-          <span aria-current="page" className="font-medium text-emerald-700">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-base font-extrabold tracking-tight text-[#253754] sm:text-lg">
             Màn hình bếp
-          </span>
-        </nav>
-        <p className="truncate text-base font-semibold leading-5 tracking-tight text-[#253754]">
-          Không gian làm việc bếp
-        </p>
+          </h1>
+          {stations.length === 1 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-bold text-emerald-800 sm:text-sm">
+              <span className="size-2 rounded-full bg-emerald-600" />
+              {stations[0].kitchenStationName}
+            </span>
+          )}
+          {!stations.length && (
+            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-0.5 text-xs font-bold text-amber-800">
+              Chưa phân công trạm bếp
+            </span>
+          )}
+        </div>
       </div>
       <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
-        <select
-          aria-label="Trạm bếp"
-          title={
-            stations.length <= 1
-              ? 'Trạm bếp được phân công cố định cho tài khoản này'
-              : 'Chọn trạm bếp được phân công'
-          }
-          value={stationId}
-          disabled={pending || stations.length <= 1}
-          onChange={(event) => setStationId(event.target.value)}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 disabled:bg-slate-50 disabled:text-slate-600 sm:max-w-56"
-        >
-          {!stations.length && <option value="">Chưa được phân công bếp</option>}
-          {stations.map((station) => (
-            <option
-              key={station.kitchenStationId}
-              value={station.kitchenStationId}
-            >
-              {station.kitchenStationName}
-            </option>
-          ))}
-        </select>
+        {stations.length > 1 && (
+          <select
+            aria-label="Trạm bếp"
+            title="Chọn trạm bếp được phân công"
+            value={stationId}
+            disabled={pending}
+            onChange={(event) => setStationId(event.target.value)}
+            className="min-h-12 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 sm:max-w-60"
+          >
+            {stations.map((station) => (
+              <option
+                key={station.kitchenStationId}
+                value={station.kitchenStationId}
+              >
+                {station.kitchenStationName}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           type="button"
           aria-label="Làm mới dữ liệu bếp"

@@ -25,6 +25,19 @@ export const kdsColumns = [
   },
 ] as const
 
+export const kdsPriorityPresets = [
+  { label: 'Thường', val: 0 },
+  { label: 'Ưu tiên', val: 10 },
+  { label: 'Khẩn cấp', val: 50 },
+] as const
+
+export const kdsRemakePresets = [
+  'Cháy / quá lửa',
+  'Đổ / rơi món',
+  'Sai định lượng',
+  'Khách đổi yêu cầu',
+] as const
+
 export const kdsToneStyles = {
   waiting: {
     column: 'border-amber-200/80 bg-amber-50/40',

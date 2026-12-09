@@ -6,7 +6,7 @@ import { groupKdsOrders } from '../utils/orders'
 import type { Ticket, Status } from '../types'
 
 export function useKdsBoard() {
-  const { state, tickets, run } = useKds()
+  const { state, tickets, tasks, run, pending } = useKds()
   const now = useClock()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All')
@@ -44,6 +44,7 @@ export function useKdsBoard() {
     )
   const selectedTicket = tickets.find((t) => t.id === selected)
   const selectedDish = state.dishes.find((r) => r.id === selectedTicket?.dishId)
+  const selectedTaskChannel = tasks.find((t) => t.kitchenTaskId === selected)?.channel
   const recipeDish = state.dishes.find((r) => r.id === recipeId)
   const act = async (t: Ticket) => {
     if (t.status !== 'Pending' && t.status !== 'Cooking') return
@@ -83,7 +84,10 @@ export function useKdsBoard() {
     shown,
     selectedTicket,
     selectedDish,
+    selectedTaskChannel,
     recipeDish,
+    pending,
+    run,
     act,
   }
 }
