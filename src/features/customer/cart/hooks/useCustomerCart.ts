@@ -22,7 +22,7 @@ export function useCustomerCart() {
       const loaded = await getOrCreateCart(sessionId!, signal)
       if (loaded.tableSessionId !== sessionId)
         throw new Error(
-          'The cart belongs to another table session. Scan your table QR again.',
+          'Giỏ hàng thuộc phiên bàn khác. Vui lòng quét lại mã QR tại bàn.',
         )
       return loaded
     },
@@ -40,9 +40,9 @@ export function useCustomerCart() {
     mutationFn: async (action: CartAction) => {
       const current = client.getQueryData<CustomerCart>(key)
       if (!sessionId || !current || current.tableSessionId !== sessionId)
-        throw new Error('Reload your cart before changing it.')
+        throw new Error('Vui lòng tải lại giỏ hàng trước khi thay đổi.')
       if (action.kind !== 'add' && action.version !== current.version)
-        throw new Error('The cart changed. Reload before saving.')
+        throw new Error('Giỏ hàng vừa thay đổi. Vui lòng tải lại trước khi lưu.')
       let items = current.items.map((line) => ({
         ...line,
         options: line.options.map((o) => ({ ...o })),
@@ -52,19 +52,28 @@ export function useCustomerCart() {
         if (matching) {
           const quantity = matching.quantity + action.line.quantity
           if (quantity > 1000)
-            throw new Error('Maximum quantity is 1000 per line.')
+            throw new Error('Số lượng tối đa cho mỗi dòng món là 1000 phần.')
           matching.quantity = quantity
         } else {
           if (items.length >= 100)
-            throw new Error('Your cart can contain at most 100 lines.')
+            throw new Error('Giỏ hàng chỉ chứa tối đa 100 dòng món.')
           items.push(action.line)
         }
       } else if (action.kind === 'clear') items = []
       else {
         if (!items[action.index])
-          throw new Error('This cart line has changed. Reload your cart.')
-        if (action.kind === 'edit') items[action.index] = action.line
-        else if (action.kind === 'remove' || action.quantity === 0)
+          throw new Error('Dòng món này đã thay đổi. Vui lòng tải lại giỏ hàng.')
+        if (action.kind === 'edit') {
+          const matchIndex = items.findIndex(
+            (line, i) => i !== action.index && sameCartLine(line, action.line),
+          )
+          if (matchIndex >= 0 && items[matchIndex].quantity + action.line.quantity <= 1000) {
+            items[matchIndex].quantity += action.line.quantity
+            items.splice(action.index, 1)
+          } else {
+            items[action.index] = action.line
+          }
+        } else if (action.kind === 'remove' || action.quantity === 0)
           items.splice(action.index, 1)
         else items[action.index].quantity = action.quantity
       }
@@ -92,9 +101,9 @@ export function useCustomerCart() {
   }, [cart.data?.version, mutation])
   async function save(action: CartAction) {
     if (client.isMutating({ mutationKey }) > 0)
-      throw new Error('A cart update is already in progress.')
+      throw new Error('Đang xử lý cập nhật giỏ hàng. Vui lòng đợi.')
     if (cart.isFetching || cart.isError || mutation.isError)
-      throw new Error('Reload your cart before changing it.')
+      throw new Error('Vui lòng tải lại giỏ hàng trước khi thay đổi.')
     return mutation.mutateAsync(action)
   }
   async function reload() {

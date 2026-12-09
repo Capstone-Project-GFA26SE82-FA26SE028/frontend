@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Icon } from '../../../../components/Icon/Icon'
+import { formatCurrency } from '../../../../utils/currency'
+import { OptionGroupsPicker } from '../../components/OptionGroupsPicker'
 import type { TakeawayDish, TakeawaySelection } from '../types/types'
 
 export function TakeawayDishOptionsForm({
@@ -27,6 +29,23 @@ export function TakeawayDishOptionsForm({
   const [quantity, setQuantity] = useState(initial?.quantity ?? 1)
   const [note, setNote] = useState(initial?.note ?? '')
   const [error, setError] = useState('')
+  const safeQuantity =
+    Number.isInteger(quantity) && quantity >= 1 && quantity <= 1000
+      ? quantity
+      : 1
+  const optionExtra = dish.optionGroups.reduce(
+    (sum, group) =>
+      sum +
+      group.options.reduce(
+        (groupSum, option) =>
+          groupSum + option.extraPrice * (selected[option.optionId] ?? 0),
+        0,
+      ),
+    0,
+  )
+  const unitPrice = (dish.price ?? 0) + optionExtra
+  const canSubmit = !disabled && !pending && dish.canOrder && dish.price !== null
+
   return (
     <form
       noValidate
@@ -83,100 +102,28 @@ export function TakeawayDishOptionsForm({
             quantity,
             note: note.trim() || null,
             options: Object.entries(selected)
-              .filter(([, quantity]) => quantity > 0)
-              .map(([optionId, quantity]) => ({ optionId, quantity })),
+              .filter(([, qty]) => qty > 0)
+              .map(([optionId, qty]) => ({ optionId, quantity: qty })),
           })
-        } catch (error) {
+        } catch (err) {
           setError(
-            error instanceof Error ? error.message : 'Không thể thêm món.',
+            err instanceof Error ? err.message : 'Không thể thêm món.',
           )
         }
       }}
     >
       <fieldset
-        disabled={disabled || pending || !dish.canOrder || dish.price === null}
+        disabled={pending || !dish.canOrder || dish.price === null}
         className="space-y-5 disabled:opacity-60"
       >
-        {dish.optionGroups.map((g) => (
-          <section
-            key={g.optionGroupId}
-            className="rounded-2xl border border-stone-200 p-4"
-          >
-            <h3 className="font-semibold">{g.optionGroupName}</h3>
-            {g.minSelection > 0 && (
-              <p className="mt-1 text-xs text-muted">
-                Chọn từ {g.minSelection} đến {g.maxSelection}
-              </p>
-            )}
-            <div className="mt-2 space-y-2">
-              {g.options.map((o) => {
-                const count = selected[o.optionId] ?? 0
-                const total = g.options.reduce(
-                  (sum, option) => sum + (selected[option.optionId] ?? 0),
-                  0,
-                )
-                function changeCount(quantity: number) {
-                  setError('')
-                  setSelected((previous) => ({ ...previous, [o.optionId]: quantity }))
-                }
-                return (
-                  <div
-                    key={o.optionId}
-                    className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm ${count ? 'border-brand bg-mint' : 'border-stone-200'}`}
-                  >
-                    {g.maxSelection === 1 && count <= 1 && (
-                      <input
-                        type="checkbox"
-                        aria-label={o.optionName}
-                        className="accent-brand"
-                        checked={count > 0}
-                        disabled={!o.canSelect && count === 0}
-                        onChange={() => {
-                          if (count) return changeCount(0)
-                          setError('')
-                          const cleared = Object.fromEntries(
-                            g.options.map((option) => [option.optionId, 0]),
-                          )
-                          setSelected((previous) => ({ ...previous, ...cleared, [o.optionId]: 1 }))
-                        }}
-                      />
-                    )}
-                    <span className="min-w-0 flex-1">
-                      {o.optionName}
-                      {!o.canSelect && <span className="block text-xs text-muted">Không khả dụng</span>}
-                    </span>
-                    <span className="shrink-0">
-                      {o.extraPrice > 0 ? '+' + o.extraPrice.toLocaleString('vi-VN') + ' đ' : 'Đã bao gồm'}
-                    </span>
-                    {(g.maxSelection !== 1 || count > 1) && (
-                      <div className="ml-auto flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          aria-label={`Giảm ${o.optionName}`}
-                          disabled={count === 0}
-                          onClick={() => changeCount(count - 1)}
-                          className="size-9 rounded-lg hover:bg-emerald-50 disabled:opacity-30"
-                        >
-                          −
-                        </button>
-                        <span className="min-w-5 text-center tabular-nums">{count}</span>
-                        <button
-                          type="button"
-                          aria-label={`Tăng ${o.optionName}`}
-                          disabled={!o.canSelect || total >= g.maxSelection || count >= 1000}
-                          onClick={() => changeCount(count + 1)}
-                          className="size-9 rounded-lg hover:bg-emerald-50 disabled:opacity-30"
-                        >
-                          +
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        ))}
+        <OptionGroupsPicker
+          groups={dish.optionGroups}
+          selected={selected}
+          onChange={(updater) => {
+            setError('')
+            setSelected(updater)
+          }}
+        />
         <div>
           <label htmlFor="takeaway-note" className="text-sm font-semibold">
             Ghi chú
@@ -186,7 +133,7 @@ export function TakeawayDishOptionsForm({
             value={note}
             onChange={(event) => setNote(event.target.value)}
             maxLength={1000}
-            placeholder="Ghi chú cho phục vụ"
+            placeholder="Ví dụ: không tiêu, ít cay, để riêng nước sốt…"
             className="field mt-2 min-h-20"
           />
         </div>
@@ -196,8 +143,8 @@ export function TakeawayDishOptionsForm({
             <button
               type="button"
               aria-label="Giảm số lượng"
-              disabled={quantity <= 1}
-              onClick={() => setQuantity(quantity - 1)}
+              disabled={safeQuantity <= 1}
+              onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
               className="flex size-10 items-center justify-center rounded-lg hover:bg-emerald-50 disabled:opacity-30"
             >
               <Icon name="minus" size={16} />
@@ -208,26 +155,45 @@ export function TakeawayDishOptionsForm({
               min={1}
               max={1000}
               value={Number.isNaN(quantity) ? '' : quantity}
-              onChange={(event) => setQuantity(event.target.valueAsNumber)}
+              onChange={(event) => {
+                const next = event.target.valueAsNumber
+                setQuantity(Number.isNaN(next) ? Number.NaN : Math.trunc(next))
+              }}
+              onBlur={() => {
+                if (!Number.isInteger(quantity) || quantity < 1) setQuantity(1)
+                else if (quantity > 1000) setQuantity(1000)
+              }}
               className="w-14 bg-transparent text-center text-sm font-semibold outline-none"
             />
             <button
               type="button"
               aria-label="Tăng số lượng"
-              disabled={quantity >= 1000 || Number.isNaN(quantity)}
-              onClick={() => setQuantity(quantity + 1)}
+              disabled={safeQuantity >= 1000}
+              onClick={() =>
+                setQuantity(
+                  Number.isNaN(quantity)
+                    ? 1
+                    : Math.min(1000, safeQuantity + 1),
+                )
+              }
               className="flex size-10 items-center justify-center rounded-lg hover:bg-emerald-50 disabled:opacity-30"
             >
               <Icon name="plus" size={16} />
             </button>
           </div>
         </div>
-        <button type="submit" className="btn-primary min-h-12 w-full">
+        <button
+          type="submit"
+          disabled={!onRequireLogin && !canSubmit}
+          className="btn-primary min-h-12 w-full disabled:opacity-50"
+        >
           {pending
             ? 'Đang lưu…'
             : onRequireLogin
               ? 'Đăng nhập để thêm vào giỏ'
-              : submitLabel}
+              : dish.price !== null
+                ? `${submitLabel} - ${formatCurrency(unitPrice * safeQuantity)}`
+                : submitLabel}
         </button>
       </fieldset>
       {error && (

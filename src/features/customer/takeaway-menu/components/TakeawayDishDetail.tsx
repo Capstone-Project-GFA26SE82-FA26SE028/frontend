@@ -94,14 +94,6 @@ export function TakeawayDishDetail({
           onAdd={onAdd}
           onRequireLogin={onRequireLogin}
         />
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={pending}
-          className="btn-secondary w-full"
-        >
-          Đóng
-        </button>
       </div>
     </Modal>
   )
