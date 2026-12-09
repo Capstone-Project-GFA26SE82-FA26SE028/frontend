@@ -10,6 +10,7 @@ type KitchenRealtimeEvent = {
   restaurantId: string
   orderId?: string | null
   kitchenTaskId?: string | null
+  kitchenStationIds?: string[] | null
   action: string
 }
 
@@ -131,14 +132,33 @@ export function useKitchenRealtime() {
         }
         void queryClient.invalidateQueries({ queryKey: kitchenPrefix })
 
-        if (roleId === 'manager' && payload.action === 'item_cancelled') {
-          invalidateManagerStaffActivity()
+        if (roleId === 'manager') {
+          if (payload.action === 'item_cancelled') {
+            invalidateManagerStaffActivity()
+          }
+          if (payload.action === 'assignment_updated' || payload.action === 'station_updated') {
+            void queryClient.invalidateQueries({ queryKey: ['manager-kitchen-assignments'] })
+            void queryClient.invalidateQueries({ queryKey: ['manager-kitchen-stations'] })
+          }
         }
 
         if (roleId === 'kitchen') {
+          const assignedStations = queryClient.getQueryData<{ kitchenStationId?: string }[]>([
+            'kitchen-live',
+            userId,
+            'stations',
+          ])
+          const targetsAssignedStation =
+            !payload.kitchenStationIds?.length ||
+            !assignedStations ||
+            assignedStations.some((station) => {
+              const stationId = station.kitchenStationId?.toLowerCase()
+              return !!stationId && payload.kitchenStationIds!.some((id) => id.toLowerCase() === stationId)
+            })
+
           if (
-            payload.action === 'order_created' ||
-            payload.action === 'order_confirmed'
+            targetsAssignedStation &&
+            (payload.action === 'order_created' || payload.action === 'order_confirmed')
           ) {
             toast.info('Có món mới cần chế biến.', {
               toastId: 'kitchen-new-order',
@@ -146,6 +166,10 @@ export function useKitchenRealtime() {
           } else if (payload.action === 'item_cancelled') {
             toast.info('Có món vừa được hủy.', {
               toastId: 'kitchen-item-cancelled',
+            })
+          } else if (payload.action === 'assignment_updated') {
+            toast.info('Phân công trạm bếp vừa được cập nhật.', {
+              toastId: 'kitchen-assignment-updated',
             })
           }
         }
@@ -384,6 +408,8 @@ export function useKitchenRealtime() {
         invalidateManagerStaffActivity()
         invalidateManagerReports()
         invalidateManagerPayments()
+        void queryClient.invalidateQueries({ queryKey: ['manager-kitchen-assignments'] })
+        void queryClient.invalidateQueries({ queryKey: ['manager-kitchen-stations'] })
         void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
         void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
         void queryClient.invalidateQueries({ queryKey: ['restaurant'] })
@@ -406,18 +432,25 @@ export function useKitchenRealtime() {
         await connection.start()
         if (disposed) {
           await connection.stop()
-        } else if (roleId === 'cashier') {
-          void queryClient.invalidateQueries({ queryKey: ['cashier'] })
+        } else {
+          if (kitchenPrefix) {
+            void queryClient.invalidateQueries({ queryKey: kitchenPrefix })
+          }
+          if (roleId === 'manager') {
+            void queryClient.invalidateQueries({ queryKey: ['manager-kitchen-assignments'] })
+            void queryClient.invalidateQueries({ queryKey: ['manager-kitchen-stations'] })
+          }
+          if (roleId === 'cashier') {
+            void queryClient.invalidateQueries({ queryKey: ['cashier'] })
+          }
         }
       } catch {
-        if (!disposed && roleId === 'cashier') retryTimer = window.setTimeout(() => void start(), 5000)
+        if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
       }
     }
-    if (roleId === 'cashier') {
-      connection.onclose(() => {
-        if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
-      })
-    }
+    connection.onclose(() => {
+      if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
+    })
     void start()
 
     return () => {
