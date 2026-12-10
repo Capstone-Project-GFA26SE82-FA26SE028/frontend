@@ -11,15 +11,18 @@ import type { BillingEntry } from '../types/types'
 import { money } from '../utils/billingDisplay'
 import { BillSummary } from './BillSummary'
 import { BillVoucherPicker } from './BillVoucherPicker'
+import { ReturnItemsModal } from './ReturnItemsModal'
 
-export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
+export function JointBillDraft({ entry, counter, restaurantId, cashShiftId, onPrepareSplit }: {
   entry: BillingEntry
   counter: ReturnType<typeof useTableBillingList>
   restaurantId: string
   cashShiftId: string
+  onPrepareSplit?: (sessionId: string) => void
 }) {
   const [extraSessions, setExtraSessions] = useState<string[]>([])
   const [tableSelection, setTableSelection] = useState<string[] | null>(null)
+  const [returnOpen, setReturnOpen] = useState(false)
   const [phone, setPhone] = useState('')
   const [voucher, setVoucher] = useState('')
   const [showVoucherPicker, setShowVoucherPicker] = useState(false)
@@ -191,13 +194,57 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
                 }}>
                 Gộp hóa đơn
               </button>
-              <button type="button" disabled className="block w-full rounded-md px-3 py-2 text-left text-slate-500">
+              <button type="button" aria-haspopup="dialog"
+                className="block w-full rounded-md px-3 py-2 text-left text-slate-700 hover:bg-emerald-50 disabled:text-slate-400 disabled:hover:bg-transparent"
+                disabled={editingDisabled || multi || !canCreate} onClick={(event) => {
+                  const menu = event.currentTarget.closest('details')
+                  if (menu) menu.open = false
+                  onPrepareSplit?.(entry.tableSessionId)
+                  counter.prepare.mutate(entry)
+                }}>
                 <span className="block font-medium">Tách hóa đơn</span>
-                <span className="block text-xs">Bỏ món chưa dùng · Chưa hỗ trợ</span>
+                <span className="block text-xs text-slate-500">
+                  {multi ? 'Chỉ tách cho từng bàn' : 'Chọn từng món để thu riêng'}
+                </span>
+              </button>
+              <button type="button" aria-haspopup="dialog"
+                className="block w-full rounded-md px-3 py-2 text-left text-slate-700 hover:bg-emerald-50 disabled:text-slate-400 disabled:hover:bg-transparent"
+                disabled={editingDisabled || multi || !(details?.items?.some((item) => item.isBillable && item.quantity > 0))}
+                onClick={(event) => {
+                  const menu = event.currentTarget.closest('details')
+                  if (menu) menu.open = false
+                  setReturnOpen(true)
+                }}>
+                <span className="block font-medium">Trả món / nước</span>
+                <span className="block text-xs text-slate-500">
+                  {multi ? 'Chọn bàn đơn để trả món' : 'Giảm bớt món khách không dùng'}
+                </span>
               </button>
             </div>
           </details>
         </div>
+        {returnOpen && details && (
+          <ReturnItemsModal
+            restaurantId={restaurantId}
+            tableSessionId={entry.tableSessionId}
+            tableLabel={`Bàn ${entry.tables.map((table) => table.tableCode).join(' · ')}`}
+            items={(details.items ?? [])
+              .filter((line) => line.isBillable && line.quantity > 0)
+              .map((line) => ({
+                orderItemId: line.orderItemId,
+                name: line.item.name,
+                quantity: line.quantity,
+                unitPrice: line.unitPrice,
+                status: line.item.status,
+                options: line.item.options,
+              }))}
+            onClose={() => setReturnOpen(false)}
+            onCompleted={() => {
+              setReturnOpen(false)
+              void preview.refetch()
+            }}
+          />
+        )}
         {tableSelection && (
           <Modal title="Gộp hóa đơn" subtitle={`Bàn ${entry.tables.map((table) => table.tableCode).join(' · ')}`}
             onClose={() => setTableSelection(null)}>

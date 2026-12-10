@@ -1,7 +1,13 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Modal } from '../../../../components/Modal/Modal'
 
-export function CancelSingleBillButton({ onConfirm }: { onConfirm: () => void }) {
+export function CancelSingleBillButton({
+  onConfirm,
+  extraItems,
+}: {
+  onConfirm: () => void
+  extraItems?: ReactNode
+}) {
   const [confirming, setConfirming] = useState(false)
   return (
     <>
@@ -12,8 +18,9 @@ export function CancelSingleBillButton({ onConfirm }: { onConfirm: () => void })
           className="grid size-9 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
           <span aria-hidden="true" className="text-lg leading-none">⋮</span>
         </summary>
-        <div className="absolute right-0 z-10 mt-1 w-max rounded-lg border border-slate-200 bg-white p-1 shadow-md">
-          <button type="button" className="rounded-md px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50"
+        <div className="absolute right-0 z-10 mt-1 w-max min-w-44 space-y-1 rounded-lg border border-slate-200 bg-white p-1 text-sm shadow-md">
+          {extraItems}
+          <button type="button" className="block w-full rounded-md px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
             onClick={(event) => {
               const menu = event.currentTarget.closest('details')
               if (menu) menu.open = false
