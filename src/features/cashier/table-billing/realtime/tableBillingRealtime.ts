@@ -30,6 +30,7 @@ export function createTableBillingRealtime(client: QueryClient, restaurantId: st
       predicate: ({ queryKey: [owner, feature, scope, detail] }) => {
         if (owner !== 'cashier') return false
         if (feature === 'bill-details') return changedBills.has(String(scope).toLowerCase())
+        if (feature === 'split-collections') return changedBills.has(String(detail).toLowerCase())
         if (String(scope).toLowerCase() !== restaurant) return false
         if (feature === 'billing-queue' || feature === 'billing-areas' || feature === 'open-counter-tables') {
           return true
@@ -47,7 +48,9 @@ export function createTableBillingRealtime(client: QueryClient, restaurantId: st
   return {
     handle(event: BillingRealtimeEvent) {
       const singleBillCancellation = event.scope === 'billing' &&
-        (event.action === 'bill_cancelling' || event.action === 'bill_cancelled')
+        (event.action === 'bill_cancelling' || event.action === 'bill_cancelled' ||
+         event.action === 'returned_by_staff' || event.action === 'cancelled_by_staff' ||
+         event.action === 'cancellation_approved' || Boolean(event.action?.startsWith('collection_')))
       const sessionClosed = event.scope === 'tables' && event.action === 'table_session_closed'
       if (event.scope !== 'orders' && event.scope !== 'joint-bills' && !singleBillCancellation && !sessionClosed) return false
       for (const id of event.tableSessionIds ?? []) sessions.add(id.toLowerCase())

@@ -289,9 +289,12 @@ export function useKitchenRealtime() {
           void queryClient.invalidateQueries({
             predicate: (query) =>
               query.queryKey[0] === 'cashier' &&
-              query.queryKey[1] === 'bill-details' &&
-              (!payload.billId ||
-                String(query.queryKey[2] ?? '').toLowerCase() === payload.billId.toLowerCase()),
+              ((query.queryKey[1] === 'bill-details' &&
+                (!payload.billId ||
+                  String(query.queryKey[2] ?? '').toLowerCase() === payload.billId.toLowerCase())) ||
+                (query.queryKey[1] === 'split-collections' &&
+                  (!payload.billId ||
+                    String(query.queryKey[3] ?? '').toLowerCase() === payload.billId.toLowerCase()))),
           })
 
           if (
