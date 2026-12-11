@@ -117,6 +117,11 @@ export function SplitBillModal({
       attempt.methodCode !== 'Cash' &&
       (attempt.status === 'Pending' || attempt.status === 'Creating'),
   )
+  const unresolvedQrAttempt = activeDraft?.attempts.find(
+    (attempt) =>
+      attempt.methodCode !== 'Cash' &&
+      (attempt.status === 'Unknown' || attempt.status === 'ReviewRequired'),
+  )
   const draftAmount = activeDraft?.preview.amount.totalAmount ?? 0
 
   const qrCode = pendingQrAttempt?.qrCode
@@ -280,6 +285,7 @@ export function SplitBillModal({
     mutationFn: (collectionId: string) =>
       reconcileSplitCollectionPayOs(restaurantId, collectionId),
     onSuccess: async (updated) => {
+      cancelDraft.reset()
       await queryClient.invalidateQueries({ queryKey: ['cashier'] })
       if (updated.status === 'Paid') {
         const billPart = updated.preview.bills.find((b) => b.billId === billId)
@@ -296,7 +302,19 @@ export function SplitBillModal({
           toast.success(`Đã thu phần tách ${updated.code}.`)
         }
       } else {
-        toast.info('Giao dịch PayOS chưa thanh toán.')
+        const unresolvedAttempt = updated.attempts.find(
+          (attempt) =>
+            attempt.methodCode !== 'Cash' &&
+            (attempt.status === 'Unknown' || attempt.status === 'ReviewRequired'),
+        )
+        if (unresolvedAttempt) {
+          toast.warning(
+            unresolvedAttempt.reconciliationReason ||
+              'Chưa xác minh được giao dịch PayOS. Chưa thể thu tiền mặt.',
+          )
+        } else {
+          toast.info('Giao dịch PayOS chưa thanh toán.')
+        }
       }
     },
   })
@@ -305,6 +323,7 @@ export function SplitBillModal({
     mutationFn: (collectionId: string) =>
       cancelSplitCollectionQr(restaurantId, collectionId),
     onSuccess: async () => {
+      cancelDraft.reset()
       setGeneratedQr(null)
       await queryClient.invalidateQueries({ queryKey: ['cashier'] })
     },
@@ -321,6 +340,13 @@ export function SplitBillModal({
   const parsedCash = cashHandoverSchema.safeParse(cashInput)
   const cashSufficient = parsedCash.success && parsedCash.data >= draftAmount
   const cashChange = cashSufficient ? parsedCash.data - draftAmount : 0
+  const paymentError = unresolvedQrAttempt
+    ? reconcilePayOs.error || cancelQr.error
+    : cancelDraft.error ||
+      payCash.error ||
+      startPayOs.error ||
+      reconcilePayOs.error ||
+      cancelQr.error
 
   function setLineQty(billLineId: string, next: number, max: number) {
     createPart.reset()
@@ -379,7 +405,7 @@ export function SplitBillModal({
                   {money.format(draftAmount)}
                 </p>
               </div>
-              {!pendingQrAttempt && (
+              {!pendingQrAttempt && !unresolvedQrAttempt && (
                 <button
                   type="button"
                   disabled={busy}
@@ -396,12 +422,29 @@ export function SplitBillModal({
                 <p className="font-semibold text-slate-800">
                   Quét mã VietQR để thanh toán phần này
                 </p>
-                {qrImage && (
+                {qrImage ? (
                   <img
                     src={qrImage}
                     alt="QR thanh toán PayOS"
                     className="mx-auto size-52 rounded-xl border border-slate-200 bg-white p-2"
                   />
+                ) : qrCode ? (
+                  <p role="status" className="text-xs text-slate-500">
+                    Đang tạo ảnh mã QR…
+                  </p>
+                ) : pendingQrAttempt.checkoutUrl ? (
+                  <a
+                    href={pendingQrAttempt.checkoutUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                  >
+                    PayOS chưa trả mã QR. Mở trang thanh toán
+                  </a>
+                ) : (
+                  <p role="alert" className="text-xs text-rose-700">
+                    PayOS chưa trả mã QR hoặc đường dẫn thanh toán. Hãy kiểm tra PayOS hoặc hủy QR trước khi thu tiền mặt.
+                  </p>
                 )}
                 {pendingQrAttempt.reconciliationReason && (
                   <p className="text-xs text-amber-800">
@@ -428,6 +471,47 @@ export function SplitBillModal({
                     Hủy QR / Thu tiền mặt
                   </button>
                 </div>
+              </div>
+            ) : unresolvedQrAttempt ? (
+              <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center">
+                <p className="font-semibold text-amber-950">
+                  {unresolvedQrAttempt.status === 'Unknown'
+                    ? 'Chưa xác minh được giao dịch PayOS.'
+                    : 'Giao dịch PayOS cần được đối soát.'}
+                </p>
+                <p className="text-xs text-amber-900">
+                  {unresolvedQrAttempt.reconciliationReason ||
+                    'Giao dịch chưa được xác minh. Tạm khóa thu tiền mặt và hủy phần tách để tránh ghi nhận trùng.'}
+                </p>
+                {unresolvedQrAttempt.status === 'Unknown' ? (
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        reconcilePayOs.mutate(activeDraft.paymentCollectionId)
+                      }
+                      className="btn-primary"
+                    >
+                      {reconcilePayOs.isPending ? 'Đang kiểm tra…' : 'Kiểm tra PayOS'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        cancelQr.mutate(activeDraft.paymentCollectionId)
+                      }
+                      className="btn-secondary"
+                    >
+                      {cancelQr.isPending ? 'Đang xác minh/hủy QR…' : 'Hủy QR / Thu tiền mặt'}
+                    </button>
+                  </div>
+                ) : (
+                  <p role="alert" className="text-xs font-semibold text-rose-700">
+                    Không thể thu tiền hoặc hủy phần tách cho đến khi giao dịch được đối soát.
+                    Vui lòng liên hệ quản lý hoặc bộ phận hỗ trợ.
+                  </p>
+                )}
               </div>
             ) : (
               <div className="space-y-3">
@@ -503,19 +587,9 @@ export function SplitBillModal({
               </div>
             )}
 
-            {(cancelDraft.isError ||
-              payCash.isError ||
-              startPayOs.isError ||
-              reconcilePayOs.isError ||
-              cancelQr.isError) && (
+            {paymentError && (
               <p role="alert" className="text-xs text-rose-700">
-                {cashShiftError(
-                  cancelDraft.error ||
-                    payCash.error ||
-                    startPayOs.error ||
-                    reconcilePayOs.error ||
-                    cancelQr.error,
-                )}
+                {cashShiftError(paymentError)}
               </p>
             )}
           </div>
