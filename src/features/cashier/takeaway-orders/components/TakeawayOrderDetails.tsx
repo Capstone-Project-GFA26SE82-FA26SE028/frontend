@@ -1,7 +1,9 @@
+import { toast } from 'react-toastify'
 import { formatCurrency } from '../../../../utils/currency'
 import { cashShiftError } from '../../shifts/api/cashShiftApi'
 import type { useTakeawayOrders } from '../hooks/useTakeawayOrders'
 import type { CashierTakeawayOrder, TakeawayQueueStatus } from '../types/types'
+import { TakeawayDeliveryActions } from './TakeawayDeliveryActions'
 import { TakeawayPickupForm } from './TakeawayPickupForm'
 import { TakeawayRefundPanel } from './TakeawayRefundPanel'
 import { takeawayRefundAmount } from '../utils/takeawayRefundAmount'
@@ -32,26 +34,6 @@ export function TakeawayOrderDetails({
   const canCollect = selected?.status === 'ReadyForPickup' &&
     selected.paymentStatus === 'Paid' && !selected.cancellationRequested && !!selected.version
   const isDelivery = selected?.fulfillmentType === 'Delivery'
-  const deliveryStatus = selected?.delivery?.status ?? 'PendingDispatch'
-  const canDispatchDelivery = !!selected && isDelivery && selected.paymentStatus === 'Paid' &&
-    !selected.cancellationRequested && !!selected.version &&
-    ['Accepted', 'Cooking', 'ReadyForPickup'].includes(selected.status) &&
-    (!selected.delivery?.externalOrderId || ['CANCELED', 'REJECTED', 'EXPIRED', 'PendingDispatch', 'Failed'].includes(deliveryStatus))
-  const canCancelDelivery = !!selected && isDelivery && !!selected.delivery?.externalOrderId &&
-    ['ASSIGNING_DRIVER', 'ON_GOING'].includes(deliveryStatus)
-  const shareLink = selected?.delivery?.shareLink && /^https:\/\//i.test(selected.delivery.shareLink)
-    ? selected.delivery.shareLink
-    : null
-  const deliveryLabels: Record<string, string> = {
-    PendingDispatch: 'Chưa gọi tài xế',
-    ASSIGNING_DRIVER: 'Đang tìm tài xế',
-    ON_GOING: 'Tài xế đang đến quán',
-    PICKED_UP: 'Đang giao cho khách',
-    COMPLETED: 'Đã giao thành công',
-    CANCELED: 'Đã hủy cuốc',
-    REJECTED: 'Bị từ chối',
-    EXPIRED: 'Hết thời gian tìm xe',
-  }
 
   return (
     <section aria-label="Chi tiết đơn" className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -117,68 +99,12 @@ export function TakeawayOrderDetails({
               <span className="text-xl font-bold tabular-nums text-emerald-800">{formatCurrency(status === 'Refunds' ? takeawayRefundAmount(selected) : selected.totalAmount)}</span>
             </div>
             {status !== 'Refunds' && isDelivery && ['Accepted', 'Cooking', 'ReadyForPickup'].includes(selected.status) && (
-              <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-800">Điều phối Lalamove</span>
-                  <span className="rounded-full bg-sky-50 px-2 py-0.5 font-semibold text-sky-800">
-                    {deliveryLabels[deliveryStatus] ?? deliveryStatus}
-                  </span>
-                </div>
-                {selected.delivery?.driverName && (
-                  <p className="text-slate-700">
-                    Tài xế: <strong>{selected.delivery.driverName}</strong>
-                    {selected.delivery.driverPhone ? ` · ${selected.delivery.driverPhone}` : ''}
-                    {selected.delivery.driverPlate ? ` · ${selected.delivery.driverPlate}` : ''}
-                  </p>
-                )}
-                {selected.delivery?.lastError && (
-                  <p className="text-rose-700">{selected.delivery.lastError}</p>
-                )}
-                {(dispatchDelivery.isError && dispatchDelivery.variables?.orderId === selected.orderId) && (
-                  <p role="alert" className="text-rose-700">{cashShiftError(dispatchDelivery.error)}</p>
-                )}
-                {(cancelDelivery.isError && cancelDelivery.variables?.orderId === selected.orderId) && (
-                  <p role="alert" className="text-rose-700">{cashShiftError(cancelDelivery.error)}</p>
-                )}
-                {(canDispatchDelivery || canCancelDelivery || shareLink) && (
-                  <div className="flex flex-wrap gap-2">
-                    {canDispatchDelivery && (
-                      <button
-                        type="button"
-                        className="btn-primary flex-1 text-xs"
-                        disabled={listHasError || dispatchDelivery.isPending}
-                        onClick={() => dispatchDelivery.mutate(selected)}
-                      >
-                        {dispatchDelivery.isPending && dispatchDelivery.variables?.orderId === selected.orderId
-                          ? 'Đang gọi tài xế…'
-                          : 'Gọi tài xế Lalamove'}
-                      </button>
-                    )}
-                    {canCancelDelivery && (
-                      <button
-                        type="button"
-                        className="rounded-lg border border-rose-200 px-2.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                        disabled={listHasError || cancelDelivery.isPending}
-                        onClick={() => cancelDelivery.mutate(selected)}
-                      >
-                        {cancelDelivery.isPending && cancelDelivery.variables?.orderId === selected.orderId
-                          ? 'Đang hủy…'
-                          : 'Hủy cuốc'}
-                      </button>
-                    )}
-                    {shareLink && (
-                      <a
-                        href={shareLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-50"
-                      >
-                        Theo dõi
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
+              <TakeawayDeliveryActions
+                order={selected}
+                listHasError={listHasError}
+                dispatchDelivery={dispatchDelivery}
+                cancelDelivery={cancelDelivery}
+              />
             )}
             {status !== 'Refunds' && selected.cancellationRequested && <p className="mb-3 text-sm text-amber-800">Đơn đang có yêu cầu hủy.</p>}
             {status === 'Refunds' ? (
@@ -229,4 +155,3 @@ export function TakeawayOrderDetails({
     </section>
   )
 }
-import { toast } from 'react-toastify'

@@ -8,6 +8,7 @@ type SummaryLine = {
   comboGroupRef?: string | null
   item: CashierBill['items'][number]['item']
   quantity: number
+  returnedQuantity?: number
   unitPriceSnapshot: number
   lineTotal: number | null
 }
@@ -28,6 +29,7 @@ function groupBillItems(items: SummaryLine[], combineTables = false) {
     const group = groups.get(key)
     if (group) {
       group.quantity += line.quantity
+      group.returnedQuantity = (group.returnedQuantity ?? 0) + (line.returnedQuantity ?? 0)
       if (group.lineTotal !== null && line.lineTotal !== null) group.lineTotal += line.lineTotal
     } else {
       groups.set(key, { ...line })
@@ -63,10 +65,11 @@ export function BillSummary({
     comboGroupRef: billItemsByOrder.get(line.orderItemId)?.comboGroupRef,
     item: line.item,
     sourceTableCode: line.sourceTableCode,
-    quantity: line.quantity,
+    quantity: line.isBillable ? (line.billableQuantity ?? line.quantity) : line.quantity,
+    returnedQuantity: line.returnedQuantity,
     unitPriceSnapshot: line.unitPrice,
     lineTotal: line.isBillable ? line.billableLineTotal : null,
-  })) ?? bill.items)
+  })) ?? bill.items.map((line) => ({ ...line, returnedQuantity: line.item.returnedQuantity })))
   function renderItems(rows: SummaryLine[], forReceipt: boolean, showTable: boolean) {
     return (
         <table data-receipt={forReceipt || undefined} className="w-full text-left text-sm">
@@ -102,6 +105,7 @@ export function BillSummary({
                       {option.name} × {option.quantity}
                     </p>
                   ))}
+                  {!!line.returnedQuantity && <p className="mt-0.5 text-xs text-slate-500">Đã gọi {line.quantity + line.returnedQuantity} · Trả {line.returnedQuantity}</p>}
                 </td>
                 <td className="px-2 text-center tabular-nums">
                   {line.quantity}
@@ -132,7 +136,7 @@ export function BillSummary({
       </div>
       {combineReceiptItems && (
         <div hidden>
-          {renderItems(groupBillItems(bill.items, true), true, false)}
+          {renderItems(groupBillItems(bill.items.map((line) => ({ ...line, returnedQuantity: line.item.returnedQuantity })), true), true, false)}
         </div>
       )}
       <dl data-receipt className="space-y-1.5 border-t border-slate-200 bg-slate-50/50 p-4 text-xs text-slate-600 [&_dd]:tabular-nums [&_dt]:text-slate-400">

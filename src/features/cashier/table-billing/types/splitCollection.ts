@@ -56,12 +56,3 @@ export type BillPaymentCollectionsResponse = {
   collections: PaymentCollection[]
   allocations: SponsoredLineAllocation[]
 }
-
-export type ReturnableItem = {
-  orderItemId: string
-  name: string
-  quantity: number
-  unitPrice: number
-  status?: string | null
-  options?: { optionId: string; name: string; quantity: number; extraPrice?: number }[]
-}

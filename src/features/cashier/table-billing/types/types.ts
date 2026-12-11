@@ -35,8 +35,6 @@ export type CashierBill = {
   serviceAmount: number
   roundingAdjustment: number
   totalAmount: number
-  amountPaid?: number
-  remainingAmount?: number
   warnings: string[]
   items: {
     billLineId: string
@@ -48,6 +46,7 @@ export type CashierBill = {
       itemId?: string
       name: string
       status?: string
+      returnedQuantity?: number
       options?: { optionId: string; name: string; quantity: number; extraPrice?: number }[]
     }
     quantity: number

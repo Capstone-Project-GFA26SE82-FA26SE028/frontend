@@ -49,7 +49,7 @@ export function JointBillActions({ bill, billCode, restaurantId, cashShiftId, on
     },
     onSettled: () => client.invalidateQueries({ queryKey: ['cashier'] }),
   })
-  const title = cancel ? 'Hủy lập hóa đơn chung' : 'Thu hồi phiếu tính tiền'
+  const title = cancel ? 'Hủy lập hóa đơn' : 'Thu hồi phiếu tính tiền'
   const actionStyle = 'inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-2.5 text-sm font-medium disabled:opacity-50'
 
   return (
@@ -79,7 +79,7 @@ export function JointBillActions({ bill, billCode, restaurantId, cashShiftId, on
                 operation.reset()
                 setConfirmation('cancel')
               }}>
-              Hủy lập hóa đơn
+              {bill.status === 'Cancelling' ? 'Tiếp tục hủy' : 'Hủy lập hóa đơn'}
             </button>
           </div>
         </details>

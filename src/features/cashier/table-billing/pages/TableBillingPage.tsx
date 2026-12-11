@@ -101,6 +101,7 @@ function BillingDesk({
       <div className="grid min-h-0 flex-1 content-start gap-3 lg:grid-rows-[minmax(0,1fr)] lg:content-stretch lg:grid-cols-[minmax(0,1fr)_420px] 2xl:grid-cols-[minmax(0,1fr)_480px]">
         <BillingTableList counter={counter} model={model} searchInput={searchInput} />
         <BillingDetails
+          key={selected?.tableSessionId ?? selected?.billId ?? 'no-selection'}
           selected={selected}
           tab={counter.active ? 'incoming' : model.tab}
           counter={counter.active ? counter : undefined}

@@ -1,43 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'react-toastify'
 import { useAppSelector } from '../../../../app/hooks'
 import { PageHeading } from '../../../../components/PageHeading/PageHeading'
 import { Panel } from '../../../../components/Panel/Panel'
-import {
-  getRestaurant,
-  restaurantError,
-  saveRestaurant,
-  uploadRestaurantLogo,
-} from '../../../platform-admin/restaurants/api/restaurantApi'
-import { RestaurantForm } from '../../../platform-admin/restaurants/components/RestaurantForm'
-import type { RestaurantValues } from '../../../platform-admin/restaurants/schemas/restaurantSchema'
+import { restaurantError } from '../api/restaurantApi'
+import { RestaurantForm } from '../components/RestaurantForm'
+import { useRestaurantInfo } from '../hooks/useRestaurantInfo'
 
 export function RestaurantInfoPage() {
   const user = useAppSelector((state) => state.auth.session?.user)
   const restaurantId = user?.restaurantId ?? ''
-  const queryClient = useQueryClient()
-
-  const detail = useQuery({
-    queryKey: ['restaurant', restaurantId],
-    queryFn: ({ signal }) => getRestaurant(restaurantId, signal),
-    enabled: !!restaurantId,
-  })
-
-  const save = useMutation({
-    mutationFn: async ({ values, logoFile }: { values: RestaurantValues; logoFile?: File }) => {
-      const updated = await saveRestaurant(values, restaurantId)
-      if (logoFile) {
-        const logoUrl = await uploadRestaurantLogo(restaurantId, logoFile)
-        return { ...updated, logoUrl }
-      }
-      return updated
-    },
-    onSuccess: (updated) => {
-      queryClient.setQueryData(['restaurant', restaurantId], updated)
-      void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
-      toast.success('Đã cập nhật thông tin nhà hàng.')
-    },
-  })
+  const { detail, save } = useRestaurantInfo(restaurantId)
 
   return (
     <>
