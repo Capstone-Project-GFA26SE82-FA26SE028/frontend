@@ -15,6 +15,7 @@ import {
   attachNotificationMenuConnection,
   detachNotificationMenuConnection,
   handleMenuUpdatedEvent,
+  handleRestaurantsChangedEvent,
 } from '../utils/menuRealtimeSubscription'
 
 function buildNotificationHubUrl() {
@@ -33,12 +34,16 @@ function invalidateTakeawayQueries(
   const normalizedRestaurant = restaurantId?.toLowerCase()
   const normalizedOrder = orderId?.toLowerCase()
   if (normalizedRestaurant && normalizedOrder) {
-    void queryClient.invalidateQueries({
-      queryKey: ['takeaway-order', userId, normalizedRestaurant, normalizedOrder],
+    const matchesOrder = (prefix: 'takeaway-order' | 'customer-refund-account') => ({
+      predicate: (query: { queryKey: readonly unknown[] }) =>
+        query.queryKey[0] === prefix &&
+        String(query.queryKey[1] ?? '').toLowerCase() === userId.toLowerCase() &&
+        String(query.queryKey[2] ?? '').toLowerCase() === normalizedRestaurant &&
+        String(query.queryKey[3] ?? '').toLowerCase() === normalizedOrder,
     })
-    void queryClient.invalidateQueries({
-      queryKey: ['customer-refund-account', userId, normalizedRestaurant, normalizedOrder],
-    })
+
+    void queryClient.invalidateQueries(matchesOrder('takeaway-order'))
+    void queryClient.invalidateQueries(matchesOrder('customer-refund-account'))
   } else {
     void queryClient.invalidateQueries({ queryKey: ['takeaway-order', userId] })
     void queryClient.invalidateQueries({ queryKey: ['customer-refund-account', userId] })
@@ -96,6 +101,14 @@ export function useNotificationRealtime() {
       if (disposed) return
       handleMenuUpdatedEvent(queryClient, payload)
     })
+
+    connection.on(
+      'RestaurantsUpdated',
+      (payload?: { restaurantId?: string | null; action?: string | null }) => {
+        if (disposed) return
+        handleRestaurantsChangedEvent(queryClient, payload)
+      },
+    )
 
     connection.on('ReservationUpdated', (payload: ReservationRealtimeEvent) => {
       if (
@@ -189,6 +202,8 @@ export function useNotificationRealtime() {
       void queryClient.invalidateQueries({ queryKey: ['takeaway-menu', userId] })
       void queryClient.invalidateQueries({ queryKey: ['takeaway-cart-edit-menu'] })
       void queryClient.invalidateQueries({ queryKey: ['takeaway-cart', userId] })
+      void queryClient.invalidateQueries({ queryKey: ['online-restaurants'] })
+      void queryClient.invalidateQueries({ queryKey: ['online-restaurant'] })
       if (roleId === 'platform_admin') {
         void queryClient.invalidateQueries({ queryKey: ['sessions'] })
         void queryClient.invalidateQueries({ queryKey: ['users'] })

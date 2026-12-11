@@ -1,4 +1,21 @@
-export type TakeawayQueueStatus = 'PendingConfirmation' | 'ReadyForPickup' | 'Refunds'
+export type TakeawayQueueStatus = 'PendingConfirmation' | 'InProgress' | 'ReadyForPickup' | 'Refunds'
+
+export type CashierOrderDelivery = {
+  provider: string
+  quotationId?: string | null
+  externalOrderId?: string | null
+  serviceType: string
+  status: string
+  feeAmount: number
+  currency: string
+  shareLink?: string | null
+  driverId?: string | null
+  driverName?: string | null
+  driverPhone?: string | null
+  driverPlate?: string | null
+  lastError?: string | null
+  updatedAt?: string | null
+}
 
 export type CashierTakeawayOrder = {
   orderId: string
@@ -13,6 +30,13 @@ export type CashierTakeawayOrder = {
   cancellationRequested: boolean
   pickupName: string | null
   pickupPhone: string | null
+  fulfillmentType?: string
+  deliveryAddress?: string | null
+  deliveryLatitude?: number | null
+  deliveryLongitude?: number | null
+  deliveryNote?: string | null
+  deliveryFee?: number
+  delivery?: CashierOrderDelivery | null
   createdAt: string
   totalAmount: number
   items: {

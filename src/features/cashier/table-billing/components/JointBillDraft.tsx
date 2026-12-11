@@ -5,21 +5,25 @@ import { Modal } from '../../../../components/Modal/Modal'
 import { getLoyaltyMembers } from '../../loyalty/api/loyaltyMembersApi'
 import { cashShiftError } from '../../shifts/api/cashShiftApi'
 import { createJointBill, previewJointBill } from '../api/jointBillApi'
-import type { JointBillInput } from '../types/jointBill'
+import type { BillItemReturn, JointBillInput } from '../types/jointBill'
 import type { useTableBillingList } from '../hooks/useTableBillingList'
 import type { BillingEntry } from '../types/types'
 import { money } from '../utils/billingDisplay'
 import { BillSummary } from './BillSummary'
 import { BillVoucherPicker } from './BillVoucherPicker'
+import { ReturnItemsModal } from './ReturnItemsModal'
 
-export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
+export function JointBillDraft({ entry, counter, restaurantId, cashShiftId, onPrepareSplit }: {
   entry: BillingEntry
   counter: ReturnType<typeof useTableBillingList>
   restaurantId: string
   cashShiftId: string
+  onPrepareSplit: (sessionId: string) => void
 }) {
   const [extraSessions, setExtraSessions] = useState<string[]>([])
   const [tableSelection, setTableSelection] = useState<string[] | null>(null)
+  const [showReturns, setShowReturns] = useState(false)
+  const [returns, setReturns] = useState<BillItemReturn[]>([])
   const [phone, setPhone] = useState('')
   const [voucher, setVoucher] = useState('')
   const [showVoucherPicker, setShowVoucherPicker] = useState(false)
@@ -33,6 +37,7 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
     phoneNumber: quote.phoneNumber || null,
     voucherCode: quote.voucherCode || null,
     confirmLoyaltyCustomer: customerConfirmed,
+    ...(returns.length > 0 ? { returns } : {}),
   }
   const previewKey = ['cashier', 'joint-bill-preview', restaurantId, input]
   const preview = useQuery({
@@ -61,6 +66,7 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
     },
   })
   const details = preview.data?.preview
+  const returnableItems = details?.items?.filter((line) => (line.maxReturnQuantity ?? 0) > 0) ?? []
   const pendingOrderCount = details?.pendingOrderCount ?? 0
   const canCreate = !!details && !pendingOrderCount && details.bill.items.length > 0 &&
     !details.requiresCustomerConfirmation &&
@@ -78,7 +84,7 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
   const tierAdjustment = details?.bill.adjustments?.find((adjustment) => adjustment.type === 'LoyaltyTier')
   const multi = extraSessions.length > 0
   const dirty = phone.trim() !== quote.phoneNumber
-  const usePreviewToCreate = multi || Boolean(quote.phoneNumber || quote.voucherCode)
+  const usePreviewToCreate = multi || Boolean(quote.phoneNumber || quote.voucherCode) || returns.length > 0
   const busy = create.isPending || counter.prepare.isPending
   const uncertain = isAxiosError(create.error) && (!create.error.response || create.error.response.status >= 500)
   const billCreated = Boolean(create.data?.jointBillId)
@@ -191,13 +197,42 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
                 }}>
                 Gộp hóa đơn
               </button>
-              <button type="button" disabled className="block w-full rounded-md px-3 py-2 text-left text-slate-500">
+              <button type="button" aria-haspopup="dialog"
+                className="block w-full rounded-md px-3 py-2 text-left text-slate-700 hover:bg-emerald-50 disabled:text-slate-400 disabled:hover:bg-transparent"
+                disabled={editingDisabled || usePreviewToCreate || dirty || !canCreate} onClick={(event) => {
+                  const menu = event.currentTarget.closest('details')
+                  if (menu) menu.open = false
+                  onPrepareSplit(entry.tableSessionId)
+                  counter.prepare.mutate(entry)
+                }}>
                 <span className="block font-medium">Tách hóa đơn</span>
-                <span className="block text-xs">Bỏ món chưa dùng · Chưa hỗ trợ</span>
+                <span className="block text-xs text-slate-500">
+                  {multi ? 'Chỉ tách cho từng bàn' : 'Chọn từng món để thu riêng'}
+                </span>
+              </button>
+              <button type="button" aria-haspopup="dialog"
+                className="block w-full rounded-md px-3 py-2 text-left font-medium text-slate-700 hover:bg-emerald-50 disabled:text-slate-400"
+                disabled={editingDisabled || preview.data?.canEditReturns === false || !returnableItems.length}
+                onClick={(event) => {
+                  const menu = event.currentTarget.closest('details')
+                  if (menu) menu.open = false
+                  setShowReturns(true)
+                }}>
+                Điều chỉnh món
               </button>
             </div>
           </details>
         </div>
+        {showReturns && (
+          <ReturnItemsModal items={returnableItems} returns={returns}
+            table={`Bàn ${entry.tables.map((table) => table.tableCode).join(' · ')}`}
+            onClose={() => setShowReturns(false)}
+            onApply={(next) => {
+              create.reset()
+              setReturns(next.filter((item) => returnableItems.some((line) => line.orderItemId === item.orderItemId)))
+              setShowReturns(false)
+            }} />
+        )}
         {tableSelection && (
           <Modal title="Gộp hóa đơn" subtitle={`Bàn ${entry.tables.map((table) => table.tableCode).join(' · ')}`}
             onClose={() => setTableSelection(null)}>
@@ -235,7 +270,14 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
               <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" className="btn-secondary" onClick={() => setTableSelection(null)}>Quay lại</button>
                 <button type="button" className="btn-primary" onClick={() => {
-                  setExtraSessions(tableSelection.filter((id) => available.some(([availableId]) => availableId === id)))
+                  const selected = tableSelection.filter((id) => available.some(([availableId]) => availableId === id))
+                  if (extraSessions.some((id) => !selected.includes(id))) {
+                    const keptItems = details?.items?.filter((line) =>
+                      line.tableSessionId === entry.tableSessionId || selected.includes(line.tableSessionId),
+                    )
+                    setReturns((current) => current.filter((item) => keptItems?.some((line) => line.orderItemId === item.orderItemId)))
+                  }
+                  setExtraSessions(selected)
                   setCustomerConfirmed(false)
                   create.reset()
                   setTableSelection(null)
@@ -276,6 +318,12 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
             <p role="status" className="text-slate-500">Chưa có món đủ điều kiện tính tiền.</p>
           )}
           {preview.isError && <p role="alert" className="text-rose-700">{cashShiftError(preview.error)}</p>}
+          {preview.isError && returns.length > 0 && (
+            <button type="button" className="btn-secondary" disabled={editingDisabled} onClick={() => {
+              create.reset()
+              setReturns([])
+            }}>Bỏ lựa chọn trả món</button>
+          )}
           {create.isError && <p role="alert" className="text-rose-700">{cashShiftError(create.error)}</p>}
           {counter.prepare.isError && <p role="alert" className="text-rose-700">{cashShiftError(counter.prepare.error)}</p>}
           {create.data?.status === 'PreviewChanged' && (

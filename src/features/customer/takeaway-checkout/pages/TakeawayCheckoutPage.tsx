@@ -1,13 +1,21 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useAppSelector } from '../../../../app/hooks'
 import { Icon } from '../../../../components/Icon/Icon'
 import { HomeHeader } from '../../../../components/HomeHeader/HomeHeader'
 import { NotFoundPage } from '../../../../pages/NotFoundPage'
 import { formatCurrency } from '../../../../utils/currency'
+import {
+  geocodeVietnamAddress,
+  getCurrentBrowserCoordinates,
+  reverseGeocodeCoordinates,
+  type AddressSuggestion,
+} from '../../../../utils/geocoding'
+import { useAddressSuggestions } from '../../../../utils/useAddressSuggestions'
 import { takeawayOrderError } from '../api/takeawayOrderApi'
 import { saveTakeawayPaymentReturn } from '../utils/takeawayPaymentReturn'
-import { useTakeawayCheckout, useTakeawayOrder } from '../hooks/useTakeawayCheckout'
+import { useDeliveryQuote, useTakeawayCheckout, useTakeawayOrder } from '../hooks/useTakeawayCheckout'
+import type { TakeawayDeliveryQuote } from '../types/types'
 import { RefundAccountForm } from '../components/RefundAccountForm'
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -54,11 +62,153 @@ function PickupForm({ restaurantId, userId, onCreated }: {
   userId?: string
   onCreated: (orderId: string) => void
 }) {
+  const [fulfillmentType, setFulfillmentType] = useState<'Pickup' | 'Delivery'>('Pickup')
   const [pickupName, setPickupName] = useState('')
   const [pickupPhone, setPickupPhone] = useState('')
+  const [deliveryAddress, setDeliveryAddress] = useState('')
+  const [deliveryLat, setDeliveryLat] = useState('')
+  const [deliveryLng, setDeliveryLng] = useState('')
+  const [deliveryNote, setDeliveryNote] = useState('')
+  const [deliveryQuote, setDeliveryQuote] = useState<TakeawayDeliveryQuote | null>(null)
+  const [geoPending, setGeoPending] = useState(false)
+  const [addressFocused, setAddressFocused] = useState(false)
+  const [showManualCoords, setShowManualCoords] = useState(false)
   const [validationError, setValidationError] = useState('')
+  const latestLookup = useRef(0)
   const { cart, quote, canOrder, pending, error, retrying, submitOrder } =
     useTakeawayCheckout(restaurantId, userId, onCreated)
+  const deliveryQuoteMutation = useDeliveryQuote(restaurantId)
+  const { suggestions, searching, clearSuggestions } = useAddressSuggestions(
+    deliveryAddress,
+    fulfillmentType === 'Delivery' && addressFocused,
+  )
+
+  const parsedLat = Number(deliveryLat)
+  const parsedLng = Number(deliveryLng)
+  const hasValidCoords =
+    deliveryLat.trim() !== '' &&
+    deliveryLng.trim() !== '' &&
+    Number.isFinite(parsedLat) &&
+    Number.isFinite(parsedLng) &&
+    parsedLat >= -90 &&
+    parsedLat <= 90 &&
+    parsedLng >= -180 &&
+    parsedLng <= 180
+
+  function clearDeliveryQuote() {
+    setDeliveryQuote(null)
+    deliveryQuoteMutation.reset()
+  }
+
+  async function requestDeliveryQuote(
+    addressOverride?: string,
+    latOverride?: string,
+    lngOverride?: string,
+  ) {
+    const address = (addressOverride ?? deliveryAddress).trim()
+    const lat = Number(latOverride ?? deliveryLat)
+    const lng = Number(lngOverride ?? deliveryLng)
+    if (!address || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      setValidationError('Chưa xác định được tọa độ hợp lệ cho địa chỉ giao hàng. Hãy chọn địa chỉ gợi ý hoặc chỉnh tọa độ tay.')
+      setShowManualCoords(true)
+      return
+    }
+    setValidationError('')
+    try {
+      const result = await deliveryQuoteMutation.mutateAsync({
+        deliveryAddress: address,
+        deliveryLatitude: lat,
+        deliveryLongitude: lng,
+      })
+      setDeliveryQuote(result)
+    } catch (cause) {
+      setValidationError(takeawayOrderError(cause))
+    }
+  }
+
+  async function selectSuggestion(item: AddressSuggestion) {
+    latestLookup.current++
+    clearSuggestions()
+    setAddressFocused(false)
+    setShowManualCoords(false)
+    setDeliveryAddress(item.displayName)
+    setDeliveryLat(item.latitude)
+    setDeliveryLng(item.longitude)
+    clearDeliveryQuote()
+    await requestDeliveryQuote(item.displayName, item.latitude, item.longitude)
+  }
+
+  async function lookupCoordinatesFromAddress(autoQuote = true) {
+    const query = deliveryAddress.trim()
+    if (!query) {
+      return
+    }
+    const token = ++latestLookup.current
+    setValidationError('')
+    setGeoPending(true)
+    try {
+      const found = await geocodeVietnamAddress(query)
+      if (token !== latestLookup.current) return
+      if (!found) {
+        setShowManualCoords(true)
+        setValidationError('Không tự tìm thấy tọa độ cho địa chỉ này. Hãy chọn gợi ý cụ thể hơn (thêm quận/thành phố) hoặc nhập tọa độ tay.')
+        return
+      }
+      setDeliveryLat(found.latitude)
+      setDeliveryLng(found.longitude)
+      clearDeliveryQuote()
+      if (autoQuote) {
+        await requestDeliveryQuote(query, found.latitude, found.longitude)
+      }
+    } catch {
+      if (token !== latestLookup.current) return
+      setShowManualCoords(true)
+      setValidationError('Không thể tra cứu tọa độ tự động. Vui lòng thử lại hoặc nhập tọa độ tay.')
+    } finally {
+      if (token === latestLookup.current) {
+        setGeoPending(false)
+      }
+    }
+  }
+
+  async function fillCurrentLocation() {
+    const token = ++latestLookup.current
+    clearSuggestions()
+    setAddressFocused(false)
+    setValidationError('')
+    setGeoPending(true)
+    try {
+      const coords = await getCurrentBrowserCoordinates()
+      if (token !== latestLookup.current) return
+      setDeliveryLat(coords.latitude)
+      setDeliveryLng(coords.longitude)
+      clearDeliveryQuote()
+
+      const resolved = await reverseGeocodeCoordinates(
+        Number(coords.latitude),
+        Number(coords.longitude),
+      ).catch(() => null)
+      if (token !== latestLookup.current) return
+      const nextAddress = resolved || deliveryAddress.trim()
+      if (resolved) {
+        setDeliveryAddress(resolved)
+      }
+
+      if (nextAddress) {
+        await requestDeliveryQuote(nextAddress, coords.latitude, coords.longitude)
+      } else {
+        setValidationError('Đã lấy tọa độ GPS nhưng chưa xác định được tên đường. Hãy nhập địa chỉ giao hàng để tính phí Lalamove.')
+      }
+    } catch (cause) {
+      if (token !== latestLookup.current) return
+      setShowManualCoords(true)
+      setValidationError(cause instanceof Error ? cause.message : 'Không thể truy cập vị trí hiện tại.')
+    } finally {
+      if (token === latestLookup.current) {
+        setGeoPending(false)
+      }
+    }
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -68,17 +218,79 @@ function PickupForm({ restaurantId, userId, onCreated }: {
       setValidationError('Nhập tên và số điện thoại hợp lệ của người nhận món.')
       return
     }
+    if (fulfillmentType === 'Delivery') {
+      const address = deliveryAddress.trim()
+      if (!address) {
+        setValidationError('Vui lòng nhập địa chỉ giao hàng.')
+        return
+      }
+      if (!hasValidCoords) {
+        void lookupCoordinatesFromAddress(true)
+        return
+      }
+      if (!deliveryQuote) {
+        void requestDeliveryQuote(address, deliveryLat, deliveryLng)
+        return
+      }
+      setValidationError('')
+      void submitOrder({
+        pickupName: name,
+        pickupPhone: phone,
+        fulfillmentType: 'Delivery',
+        deliveryAddress: address,
+        deliveryLatitude: parsedLat,
+        deliveryLongitude: parsedLng,
+        deliveryNote: deliveryNote.trim() || undefined,
+        deliveryQuotationId: deliveryQuote.quotationId,
+      })
+      return
+    }
     setValidationError('')
-    void submitOrder(name, phone)
+    void submitOrder({
+      pickupName: name,
+      pickupPhone: phone,
+      fulfillmentType: 'Pickup',
+    })
   }
 
-
   if (cart.isPending && !retrying) return <p role="status">Đang tải giỏ hàng…</p>
+
+  const itemsTotal = quote?.totalAmount ?? 0
+  const shippingFee = fulfillmentType === 'Delivery' ? (deliveryQuote?.feeAmount ?? 0) : 0
 
   return (
     <form className="panel space-y-5 p-5 sm:p-6" onSubmit={(event) => void submit(event)}>
       <h2 className="text-lg font-semibold">Thông tin nhận món</h2>
-      <p className="text-sm text-muted">Thanh toán qua PayOS và đến nhà hàng nhận món.</p>
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Hình thức nhận món">
+        {([
+          ['Pickup', 'Nhận tại quán'],
+          ['Delivery', 'Giao qua Lalamove'],
+        ] as const).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={fulfillmentType === value}
+            disabled={pending || retrying}
+            onClick={() => {
+              setFulfillmentType(value)
+              setValidationError('')
+            }}
+            className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
+              fulfillmentType === value
+                ? 'border-brand bg-mint text-brand'
+                : 'border-stone-200 bg-white text-muted hover:border-stone-300'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-muted">
+        {fulfillmentType === 'Delivery'
+          ? 'Thanh toán món và phí giao hàng qua PayOS, tài xế Lalamove sẽ giao tới địa chỉ của bạn.'
+          : 'Thanh toán qua PayOS và đến nhà hàng nhận món.'}
+      </p>
       <label className="block text-sm font-medium">
         Tên người nhận
         <input className="field mt-2" autoComplete="name" maxLength={100} required value={pickupName} onChange={(event) => setPickupName(event.target.value)} disabled={pending || retrying} />
@@ -87,10 +299,168 @@ function PickupForm({ restaurantId, userId, onCreated }: {
         Số điện thoại
         <input className="field mt-2" type="tel" autoComplete="tel" maxLength={20} required value={pickupPhone} onChange={(event) => setPickupPhone(event.target.value)} disabled={pending || retrying} />
       </label>
+      {fulfillmentType === 'Delivery' && (
+        <div className="space-y-4 rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+          <div className="relative">
+            <label className="block text-sm font-medium">
+              Địa chỉ giao hàng
+              <input
+                className="field mt-2"
+                maxLength={500}
+                required
+                placeholder="Số nhà, tên đường, phường/xã, quận/huyện, thành phố"
+                value={deliveryAddress}
+                onFocus={() => setAddressFocused(true)}
+                onBlur={() => {
+                  setAddressFocused(false)
+                  if (deliveryAddress.trim().length >= 5 && !hasValidCoords && !geoPending) {
+                    void lookupCoordinatesFromAddress(true)
+                  }
+                }}
+                onChange={(event) => {
+                  setDeliveryAddress(event.target.value)
+                  setDeliveryLat('')
+                  setDeliveryLng('')
+                  clearDeliveryQuote()
+                }}
+                disabled={pending || retrying}
+              />
+            </label>
+            {addressFocused && (searching || suggestions.length > 0) && (
+              <div className="absolute right-0 left-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg">
+                {searching && (
+                  <p className="px-3 py-2 text-xs text-muted">Đang tìm địa chỉ gợi ý…</p>
+                )}
+                {suggestions.map((item) => (
+                  <button
+                    key={`${item.latitude},${item.longitude},${item.displayName}`}
+                    type="button"
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                      void selectSuggestion(item)
+                    }}
+                    className="block w-full px-3 py-2 text-left text-xs text-stone-800 hover:bg-emerald-50"
+                  >
+                    {item.displayName}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                disabled={pending || retrying || geoPending}
+                onClick={() => void fillCurrentLocation()}
+              >
+                {geoPending ? 'Đang định vị…' : 'Dùng vị trí hiện tại'}
+              </button>
+              {hasValidCoords && !deliveryQuote && !deliveryQuoteMutation.isPending && (
+                <button
+                  type="button"
+                  className="btn-secondary text-xs"
+                  disabled={pending || retrying}
+                  onClick={() => void requestDeliveryQuote()}
+                >
+                  Tính lại phí Lalamove
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              className="text-xs font-medium text-muted underline hover:text-brand"
+              onClick={() => setShowManualCoords((prev) => !prev)}
+            >
+              {showManualCoords ? 'Ẩn tọa độ' : 'Chỉnh tọa độ tay'}
+            </button>
+          </div>
+          {(geoPending || deliveryQuoteMutation.isPending || hasValidCoords) && (
+            <p className="text-xs text-muted">
+              {geoPending
+                ? 'Đang tự động định vị địa chỉ…'
+                : deliveryQuoteMutation.isPending
+                  ? 'Đang tính phí giao Lalamove…'
+                  : `Đã định vị điểm giao (${parsedLat.toFixed(4)}, ${parsedLng.toFixed(4)})`}
+            </p>
+          )}
+          {showManualCoords && (
+            <div className="grid grid-cols-2 gap-3 border-t border-stone-200 pt-3">
+              <label className="block text-xs font-medium">
+                Vĩ độ (Latitude)
+                <input
+                  className="field mt-1 text-sm"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="21.028511"
+                  value={deliveryLat}
+                  onChange={(event) => {
+                    setDeliveryLat(event.target.value)
+                    clearDeliveryQuote()
+                  }}
+                  disabled={pending || retrying}
+                />
+              </label>
+              <label className="block text-xs font-medium">
+                Kinh độ (Longitude)
+                <input
+                  className="field mt-1 text-sm"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="105.804817"
+                  value={deliveryLng}
+                  onChange={(event) => {
+                    setDeliveryLng(event.target.value)
+                    clearDeliveryQuote()
+                  }}
+                  disabled={pending || retrying}
+                />
+              </label>
+            </div>
+          )}
+          <label className="block text-sm font-medium">
+            Ghi chú cho tài xế (tùy chọn)
+            <input
+              className="field mt-2"
+              maxLength={500}
+              placeholder="Ví dụ: Giao sảnh A, gọi trước khi đến"
+              value={deliveryNote}
+              onChange={(event) => setDeliveryNote(event.target.value)}
+              disabled={pending || retrying}
+            />
+          </label>
+          {deliveryQuote && (
+            <div className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900">
+              <div className="flex items-center justify-between gap-2 font-semibold">
+                <span>Phí Lalamove ({deliveryQuote.serviceType})</span>
+                <span>{formatCurrency(deliveryQuote.feeAmount)}</span>
+              </div>
+              {deliveryQuote.distanceMeters != null && (
+                <p className="mt-1 text-emerald-800">
+                  Khoảng cách ước tính: {(deliveryQuote.distanceMeters / 1000).toFixed(2)} km
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {quote?.isValid && quote.totalAmount != null && (
-        <div className="flex items-center justify-between gap-4 border-t border-stone-200 pt-4">
-          <span>Tạm tính</span>
-          <strong>{formatCurrency(quote.totalAmount)}</strong>
+        <div className="space-y-2 border-t border-stone-200 pt-4 text-sm">
+          <div className="flex items-center justify-between gap-4">
+            <span>Tạm tính món</span>
+            <span>{formatCurrency(itemsTotal)}</span>
+          </div>
+          {fulfillmentType === 'Delivery' && (
+            <div className="flex items-center justify-between gap-4">
+              <span>Phí giao hàng Lalamove</span>
+              <span>{deliveryQuote ? formatCurrency(shippingFee) : 'Chưa tính'}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-4 border-t border-stone-100 pt-2 text-base">
+            <span className="font-semibold">Tổng thanh toán</span>
+            <strong className="text-brand">{formatCurrency(itemsTotal + shippingFee)}</strong>
+          </div>
         </div>
       )}
       {!canOrder && !retrying && !cart.isFetching && (
@@ -99,7 +469,11 @@ function PickupForm({ restaurantId, userId, onCreated }: {
         </p>
       )}
       {(validationError || error) && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{validationError || error}</p>}
-      <button className="btn-primary w-full" type="submit" disabled={pending || (!canOrder && !retrying)}>
+      <button
+        className="btn-primary w-full"
+        type="submit"
+        disabled={pending || (!canOrder && !retrying) || (fulfillmentType === 'Delivery' && !deliveryQuote && !retrying)}
+      >
         {pending ? 'Đang đặt món…' : retrying ? 'Thử lại yêu cầu đặt món' : 'Đặt món và thanh toán'}
       </button>
     </form>
@@ -115,12 +489,25 @@ function TakeawayPayment({ restaurantId, orderId, userId }: { restaurantId: stri
     PendingConfirmation: 'Chờ nhà hàng xác nhận',
     Accepted: 'Đã xác nhận',
     Cooking: 'Đang chuẩn bị',
-    ReadyForPickup: 'Sẵn sàng nhận món',
-    Completed: 'Đã nhận món',
+    ReadyForPickup: detail?.fulfillmentType === 'Delivery' ? 'Món đã xong, chờ giao hàng' : 'Sẵn sàng nhận món',
+    Completed: detail?.fulfillmentType === 'Delivery' ? 'Đã giao hàng' : 'Đã nhận món',
     Cancelled: 'Đã hủy',
     Rejected: 'Nhà hàng đã từ chối',
   }
+  const deliveryLabels: Record<string, string> = {
+    PendingDispatch: 'Chờ nhà hàng gọi tài xế Lalamove',
+    ASSIGNING_DRIVER: 'Đang tìm tài xế Lalamove',
+    ON_GOING: 'Tài xế đang đến quán lấy món',
+    PICKED_UP: 'Tài xế đang giao hàng cho bạn',
+    COMPLETED: 'Giao hàng thành công',
+    CANCELED: 'Cuốc giao hàng đã hủy',
+    REJECTED: 'Đơn giao bị từ chối',
+    EXPIRED: 'Hết thời gian tìm tài xế',
+  }
   const checkoutUrl = awaitingPayment && /^https:\/\//i.test(detail.checkoutUrl ?? '') ? detail.checkoutUrl : null
+  const shareLink = detail?.delivery?.shareLink && /^https:\/\//i.test(detail.delivery.shareLink)
+    ? detail.delivery.shareLink
+    : null
 
   return (
     <section className="panel space-y-4 p-5 sm:p-6">
@@ -176,10 +563,53 @@ function TakeawayPayment({ restaurantId, orderId, userId }: { restaurantId: stri
               </ul>
             </section>
           )}
-          <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-4">
-            <span className="font-medium">Tổng tiền</span>
-            <strong className="text-xl text-brand">{formatCurrency(detail.totalAmount)}</strong>
+          <div className="space-y-2 border-t border-stone-100 pt-4">
+            {detail.fulfillmentType === 'Delivery' && (
+              <div className="flex items-center justify-between gap-3 text-sm text-muted">
+                <span>Phí giao hàng Lalamove</span>
+                <span>{formatCurrency(detail.deliveryFee ?? detail.delivery?.feeAmount ?? 0)}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-medium">Tổng tiền</span>
+              <strong className="text-xl text-brand">{formatCurrency(detail.totalAmount)}</strong>
+            </div>
           </div>
+          {detail.fulfillmentType === 'Delivery' && (
+            <section className="space-y-2 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">Giao hàng Lalamove</h3>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-brand ring-1 ring-stone-200">
+                  {deliveryLabels[detail.delivery?.status ?? 'PendingDispatch'] ?? detail.delivery?.status}
+                </span>
+              </div>
+              {detail.deliveryAddress && (
+                <p className="break-words text-muted">Địa chỉ: {detail.deliveryAddress}</p>
+              )}
+              {detail.deliveryNote && (
+                <p className="break-words text-muted">Ghi chú: {detail.deliveryNote}</p>
+              )}
+              {detail.delivery?.driverName && (
+                <p className="text-stone-800">
+                  Tài xế: <strong>{detail.delivery.driverName}</strong>
+                  {detail.delivery.driverPhone ? ` · ${detail.delivery.driverPhone}` : ''}
+                  {detail.delivery.driverPlate ? ` · ${detail.delivery.driverPlate}` : ''}
+                </p>
+              )}
+              {shareLink && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <a
+                    className="btn-secondary text-xs"
+                    href={shareLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Theo dõi tài xế trên Lalamove
+                  </a>
+                </div>
+              )}
+            </section>
+          )}
           {detail.status === 'ReadyForPickup' && detail.pickupCode && (
             <p className="break-all rounded-xl bg-emerald-50 p-3 text-sm">Mã nhận món <strong>{detail.pickupCode}</strong></p>
           )}

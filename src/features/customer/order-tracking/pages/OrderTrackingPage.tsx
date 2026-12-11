@@ -1,11 +1,38 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../../../components/Icon/Icon'
+import { CancelOrderItemModal } from '../components/CancelOrderItemModal'
 import { OrderTrackingCard } from '../components/OrderTrackingCard'
-import { useOrderTracking } from '../hooks/useOrderTracking'
+import {
+  useCustomerCancellationRequests,
+  useOrderTracking,
+} from '../hooks/useOrderTracking'
 import { orderTrackingError } from '../api/orderTrackingApi'
+import type {
+  CustomerCancellationRequest,
+  CustomerOrder,
+  OrderLine,
+} from '../types/types'
 
 export function OrderTrackingPage() {
   const { table, orders, query } = useOrderTracking()
+  const cancellations = useCustomerCancellationRequests(orders.length > 0)
+  const [cancelling, setCancelling] = useState<{
+    order: CustomerOrder
+    item: OrderLine
+  } | null>(null)
+
+  const requestsByItem = new Map<string, CustomerCancellationRequest>()
+  for (const request of cancellations.data ?? []) {
+    const current = requestsByItem.get(request.orderItemId)
+    if (
+      !current ||
+      (request.status === 'Pending' && current.status !== 'Pending') ||
+      Date.parse(request.requestedAt) > Date.parse(current.requestedAt)
+    ) {
+      requestsByItem.set(request.orderItemId, request)
+    }
+  }
   return (
     <section className="pt-1 pb-8">
       <div className="grid min-h-11 grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-2">
@@ -23,7 +50,10 @@ export function OrderTrackingPage() {
           aria-label={query.isFetching ? 'Đang cập nhật đơn' : 'Làm mới'}
           aria-busy={query.isFetching}
           disabled={query.isFetching || !table}
-          onClick={() => void query.refetch()}
+          onClick={() => {
+            void query.refetch()
+            void cancellations.refetch()
+          }}
         >
           Làm mới
         </button>
@@ -55,6 +85,10 @@ export function OrderTrackingPage() {
                 key={order.orderId}
                 order={order}
                 tableCode={table?.tableCode}
+                requestsByItem={requestsByItem}
+                onCancelItem={(targetOrder, item) =>
+                  setCancelling({ order: targetOrder, item })
+                }
               />
             ))}
             {query.hasNextPage && (
@@ -81,6 +115,12 @@ export function OrderTrackingPage() {
             </Link>
           </div>
         )
+      )}
+      {cancelling && (
+        <CancelOrderItemModal
+          target={cancelling}
+          onClose={() => setCancelling(null)}
+        />
       )}
     </section>
   )

@@ -32,6 +32,12 @@ export async function registerRestaurant(
   ] as const) {
     form.append(key, restaurant[key])
   }
+  if (restaurant.latitude) {
+    form.append('latitude', restaurant.latitude)
+  }
+  if (restaurant.longitude) {
+    form.append('longitude', restaurant.longitude)
+  }
   restaurant.openingHours.forEach((hours, index) => {
     form.append(`OpeningHours[${index}].DayOfWeek`, String(hours.dayOfWeek))
     form.append(`OpeningHours[${index}].OpenAt`, hours.openAt)

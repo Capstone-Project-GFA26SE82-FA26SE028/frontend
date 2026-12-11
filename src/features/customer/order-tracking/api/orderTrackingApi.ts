@@ -1,5 +1,9 @@
 import axios from 'axios'
-import type { CustomerOrder, OrderResponse } from '../types/types'
+import type {
+  CustomerCancellationRequest,
+  CustomerOrder,
+  OrderResponse,
+} from '../types/types'
 
 const client = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
@@ -54,17 +58,54 @@ export async function getCustomerOrder(
   return order
 }
 
+export async function getCustomerCancellationRequests(
+  sessionId: string,
+  signal?: AbortSignal,
+) {
+  const { data } = await client.get<
+    OrderResponse<{ items: CustomerCancellationRequest[] }>
+  >(
+    '/table-sessions/' +
+      encodeURIComponent(sessionId) +
+      '/cancellation-requests',
+    {
+      params: { page: 1, pageSize: 100 },
+      signal,
+    },
+  )
+  return result(data).items
+}
+
+export async function requestCustomerItemCancellation(
+  sessionId: string,
+  payload: { orderItemId: string; quantity: number; reason: string },
+  idempotencyKey: string,
+) {
+  const { data } = await client.post<
+    OrderResponse<CustomerCancellationRequest>
+  >(
+    '/table-sessions/' +
+      encodeURIComponent(sessionId) +
+      '/cancellation-requests',
+    payload,
+    {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    },
+  )
+  return result(data)
+}
+
 export function orderTrackingError(error: unknown) {
   if (axios.isAxiosError(error)) {
     if ([401, 403].includes(error.response?.status ?? 0))
-      return 'Table access expired. Scan your table QR code again.'
+      return 'Phiên bàn đã hết hạn. Vui lòng quét lại mã QR tại bàn.'
     if (!error.response)
-      return 'Unable to connect. Check your connection and reload your orders.'
+      return 'Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.'
     if (error.response.status >= 500)
-      return 'Order service is temporarily unavailable. Please try again.'
+      return 'Hệ thống đặt món đang bận. Vui lòng thử lại sau.'
     return typeof error.response.data?.message === 'string'
       ? error.response.data.message
-      : 'Unable to load your orders.'
+      : 'Không thể xử lý yêu cầu.'
   }
-  return error instanceof Error ? error.message : 'Unable to load your orders.'
+  return error instanceof Error ? error.message : 'Không thể xử lý yêu cầu.'
 }

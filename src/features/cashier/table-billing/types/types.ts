@@ -46,6 +46,7 @@ export type CashierBill = {
       itemId?: string
       name: string
       status?: string
+      returnedQuantity?: number
       options?: { optionId: string; name: string; quantity: number; extraPrice?: number }[]
     }
     quantity: number

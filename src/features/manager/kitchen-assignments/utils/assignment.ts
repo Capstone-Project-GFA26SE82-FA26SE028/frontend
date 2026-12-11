@@ -17,12 +17,15 @@ export function assignmentRows(
   stations: AssignmentStation[],
   assignments: KitchenAssignment[],
 ) {
-  const byStation = new Map(
-    assignments.map((item) => [item.kitchenStationId, item]),
-  )
+  const byStation = new Map<string, KitchenAssignment[]>()
+  for (const item of assignments) {
+    const list = byStation.get(item.kitchenStationId)
+    if (list) list.push(item)
+    else byStation.set(item.kitchenStationId, [item])
+  }
   return stations.map((station) => ({
     ...station,
-    assignment: byStation.get(station.kitchenStationId),
+    assignments: byStation.get(station.kitchenStationId) || [],
   }))
 }
 export function matchesAssignment(value: string, search: string) {

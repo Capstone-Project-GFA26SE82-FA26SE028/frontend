@@ -15,6 +15,7 @@ export const adminNavigation: StaffNavigationGroup[] = [
   {
     title: 'CẤU HÌNH',
     items: [
+      { to: '/admin/restaurant', label: 'Thông tin nhà hàng', icon: 'store' },
       { to: '/admin/tax-fees', label: 'Thuế VAT và phí dịch vụ', icon: 'coin' },
       {
         to: '/admin/payment-methods',

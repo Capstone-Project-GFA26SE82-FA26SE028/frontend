@@ -35,6 +35,13 @@ export function DashboardSettings({
           </strong>
         </div>
         <Link
+          to="/admin/restaurant"
+          className="flex items-center justify-between p-3 font-medium hover:text-emerald-700"
+        >
+          Thông tin &amp; tọa độ nhà hàng
+          <Icon name="chevron" size={14} />
+        </Link>
+        <Link
           to="/admin/payment-methods"
           className="flex items-center justify-between p-3 font-medium hover:text-emerald-700"
         >

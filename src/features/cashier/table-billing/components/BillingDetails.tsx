@@ -1,13 +1,14 @@
 import type { CashPaymentResult } from '../types/types'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'react-toastify'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getOnlineRestaurants } from '../../../customer/restaurants/api/restaurantApi'
 import { cashShiftError } from '../../shifts/api/cashShiftApi'
 import { getCashierBill, presentBillAtCounter } from '../api/billApi'
 import { getJointBill } from '../api/jointBillApi'
+import { getBillSplitCollections } from '../api/splitCollectionApi'
 import type { BillingEntry, BillingTab } from '../types/types'
-import { STATUS_NAMES, tableName } from '../utils/billingDisplay'
+import { money, STATUS_NAMES, tableName } from '../utils/billingDisplay'
 import { LoyaltyPhoneForm } from './LoyaltyPhoneForm'
 import { BillVoucherForm } from './BillVoucherForm'
 import { BillSummary } from './BillSummary'
@@ -20,6 +21,7 @@ import { CounterCashForm } from './CounterCashForm'
 import { JointBillDraft } from './JointBillDraft'
 import { JointBillActions } from './JointBillActions'
 import { CancelSingleBillButton } from './CancelSingleBillButton'
+import { SplitBillModal } from './SplitBillModal'
 import { useCancelSingleBill } from '../hooks/useCancelSingleBill'
 import type { useTableBillingList } from '../hooks/useTableBillingList'
 import type { usePrepareBill } from '../hooks/usePrepareBill'
@@ -47,6 +49,7 @@ export function BillingDetails({
 }) {
   const detailsRef = useRef<HTMLElement>(null)
   const queryClient = useQueryClient()
+  const [splitTarget, setSplitTarget] = useState<{ sessionId: string; billId?: string } | null>(null)
   const { pending, cancellation } = useCancelSingleBill(restaurantId, cashShiftId, (entry, canPreview) => {
     if (!canPreview) counter?.clearSelection(entry.tableSessionId, entry.billId)
   })
@@ -71,6 +74,25 @@ export function BillingDetails({
     enabled: !!billId,
     retry: false,
   })
+  const splitCollections = useQuery({
+    queryKey: ['cashier', 'split-collections', restaurantId, billId],
+    queryFn: ({ signal }) => getBillSplitCollections(restaurantId, billId!, signal),
+    enabled: tab === 'incoming' && !jointId && !!billId && bill.data?.status === 'Unpaid',
+    retry: false,
+  })
+  const activeCollections = splitCollections.data?.collections ?? []
+  const splitAllocations = splitCollections.data?.allocations ?? []
+  const hasSplitCollections = activeCollections.length > 0 || splitAllocations.length > 0
+  const canManageFullBill = !!jointId || (splitCollections.isSuccess && !hasSplitCollections)
+  const splitPaidAmount = activeCollections
+    .filter((item) => item.status === 'Paid')
+    .reduce((sum, item) => sum + item.preview.amount.totalAmount, 0)
+
+  const splitOpen = splitTarget != null && splitTarget.sessionId === selected?.tableSessionId &&
+    (!splitTarget.billId || splitTarget.billId === billId)
+  function openSplit() {
+    if (selected && billId) setSplitTarget({ sessionId: selected.tableSessionId, billId })
+  }
   const restaurant = useQuery({
     queryKey: ['cashier', 'receipt-restaurant', restaurantId],
     enabled: !!billId,
@@ -91,7 +113,9 @@ export function BillingDetails({
         restaurantId={restaurantId} cashShiftId={cashShiftId}
         onPrint={printBill} onWatchPayment={(paymentId) => {
           if (selected) onWatchPayOsPayment(paymentId, `Bàn ${tableName(selected)}`)
-        }} onCancelled={() => counter?.select()} />
+        }} onCancelled={() => {
+          if (joint.data.preview.sessions.length !== 1) counter?.select()
+        }} />
     )
   }
   const recordedAt = tab === 'paid' ? selected?.paidAt : selected?.submittedAt
@@ -186,14 +210,17 @@ export function BillingDetails({
       ) : joint.data && (!billId || joint.data.status === 'Cancelling' || joint.data.status === 'Cancelled') ? (
         <div className="space-y-3 p-5">
           <p className="text-sm text-slate-600">
-            {joint.data.status === 'Cancelled' ? 'Hóa đơn đã hủy.' : 'Hóa đơn chung đang xử lý.'}
+            {joint.data.status === 'Cancelled' ? 'Hóa đơn đã hủy.'
+              : joint.data.returnStatus === 'ReversalPending' ? 'Đang hoàn tác lượt trả món. Tiếp tục hủy để hoàn tất.'
+              : joint.data.status === 'Cancelling' ? 'Đang hủy hóa đơn.' : 'Đang lập hóa đơn.'}
           </p>
           {jointActions()}
           <button type="button" className="btn-secondary" onClick={() => void joint.refetch()}>Kiểm tra lại</button>
         </div>
       ) : !billId && counter ? (
         <JointBillDraft key={selected.tableSessionId} entry={selected} counter={counter}
-          restaurantId={restaurantId} cashShiftId={cashShiftId} />
+          restaurantId={restaurantId} cashShiftId={cashShiftId}
+          onPrepareSplit={(targetSessionId) => setSplitTarget({ sessionId: targetSessionId })} />
       ) : !billId ? (
         <div className="space-y-3 p-5">
           <p className="text-sm text-slate-500">Bàn này chưa có hóa đơn.</p>
@@ -235,7 +262,7 @@ export function BillingDetails({
         </div>
       ) : (
         <>
-          {tab === 'incoming' && bill.data.status === 'Unpaid' && (
+          {tab === 'incoming' && bill.data.status === 'Unpaid' && canManageFullBill && (
             <LoyaltyPhoneForm
               key={`loyalty:${billId}`}
               billId={billId}
@@ -246,7 +273,7 @@ export function BillingDetails({
               adjustments={bill.data.adjustments}
             />
           )}
-          {tab === 'incoming' && bill.data.status === 'Unpaid' && (
+          {tab === 'incoming' && bill.data.status === 'Unpaid' && canManageFullBill && (
             <BillVoucherForm
               key={`voucher:${billId}`}
               billId={billId}
@@ -282,13 +309,81 @@ export function BillingDetails({
                     />
                   )}
                   {counter && checkoutId && (selected.status === 'Presented' || selected.status === 'Prepared') && (
-                    <CancelSingleBillButton key={checkoutId} onConfirm={() => {
-                      if (!cancellationBusy) cancellation.mutate({ ...selected, billId, checkoutId })
-                    }} />
+                    <CancelSingleBillButton
+                      key={checkoutId}
+                      onConfirm={() => {
+                        if (!cancellationBusy) cancellation.mutate({ ...selected, billId, checkoutId })
+                      }}
+                      extraItems={
+                        <>
+                          <button
+                            type="button"
+                            className="block w-full rounded-md px-3 py-2 text-left font-medium text-slate-700 hover:bg-emerald-50 disabled:text-slate-400"
+                            disabled={cancellationBusy || !splitCollections.isSuccess}
+                            onClick={(event) => {
+                              const menu = event.currentTarget.closest('details')
+                              if (menu) menu.open = false
+                              openSplit()
+                            }}
+                          >
+                            Tách hóa đơn
+                          </button>
+                        </>
+                      }
+                    />
+                  )}
+                  {!counter && checkoutId && (selected.status === 'Presented' || selected.status === 'Prepared') && (
+                    <details className="relative shrink-0" onKeyDown={(event) => {
+                      if (event.key === 'Escape') event.currentTarget.open = false
+                    }}>
+                      <summary aria-label="Thao tác tách bill và trả món" title="Thao tác thêm"
+                        className="grid size-9 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+                        <span aria-hidden="true" className="text-lg leading-none">⋮</span>
+                      </summary>
+                      <div className="absolute right-0 z-10 mt-1 w-48 space-y-1 rounded-lg border border-slate-200 bg-white p-1 text-sm shadow-md">
+                        <button type="button"
+                          className="block w-full rounded-md px-3 py-2 text-left font-medium text-slate-700 hover:bg-emerald-50 disabled:text-slate-400"
+                          disabled={cancellationBusy || !splitCollections.isSuccess}
+                          onClick={(event) => {
+                            const menu = event.currentTarget.closest('details')
+                            if (menu) menu.open = false
+                            openSplit()
+                          }}>
+                          Tách hóa đơn
+                        </button>
+                      </div>
+                    </details>
                   )}
                 </>
               }
             />
+          )}
+          {splitCollections.isError && (
+            <div className="space-y-2 border-b border-slate-200 px-4 py-3 text-sm">
+              <p role="alert" className="text-rose-700">Kh?ng th? ki?m tra c?c kho?n ?? t?ch tr?n h?a ??n.</p>
+              <button type="button" className="btn-secondary" onClick={() => void splitCollections.refetch()}>
+                Th? l?i
+              </button>
+            </div>
+          )}
+          {tab === 'incoming' && bill.data.status === 'Unpaid' && hasSplitCollections && (
+            <div className="space-y-2 border-b border-emerald-100 bg-emerald-50/60 px-4 py-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-emerald-950">Đang tách hóa đơn theo món</p>
+                  <p className="text-xs text-emerald-800">
+                    Đã thu {money.format(splitPaidAmount)} · Còn lại {money.format(Math.max(0, bill.data.totalAmount - splitPaidAmount))}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-primary px-3 py-1.5 text-xs"
+                  onClick={() => openSplit()}
+                >
+                  Tách & thu tiếp
+                </button>
+              </div>
+            </div>
           )}
           {tab === 'paid' && bill.data.status === 'Paid' && (
             <div className="border-b border-slate-200 px-5 py-4">
@@ -312,7 +407,7 @@ export function BillingDetails({
               paid
             />
           )}
-          {tab === 'incoming' && bill.data.status === 'Unpaid' && (
+          {tab === 'incoming' && bill.data.status === 'Unpaid' && canManageFullBill && (
             <CashHandoverModal
               key={`cash-modal:${billId}`}
               table={`Bàn ${tableName(selected)}`}
@@ -350,6 +445,23 @@ export function BillingDetails({
                 />
               )}
             </CashHandoverModal>
+          )}
+          {splitOpen && tab === 'incoming' && checkoutId && !jointId && splitCollections.data && (
+            <SplitBillModal
+              key={billId}
+              restaurantId={restaurantId}
+              cashShiftId={cashShiftId}
+              tableSessionId={selected.tableSessionId}
+              checkoutId={checkoutId}
+              checkoutStatus={selected.status}
+              billId={billId}
+              bill={bill.data}
+              collections={activeCollections}
+              allocations={splitAllocations}
+              tableLabel={`Bàn ${tableName(selected)}`}
+              onClose={() => setSplitTarget(null)}
+              onPaid={onPaid}
+            />
           )}
         </>
       )}

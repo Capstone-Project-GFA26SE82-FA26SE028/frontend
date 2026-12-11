@@ -7,6 +7,7 @@ import { takeawayRefundAmount } from '../utils/takeawayRefundAmount'
 
 const queues = [
   { status: 'PendingConfirmation', label: 'Chờ xác nhận' },
+  { status: 'InProgress', label: 'Đang xử lý' },
   { status: 'ReadyForPickup', label: 'Sẵn sàng nhận món' },
   { status: 'Refunds', label: 'Hoàn tiền' },
 ] as const
@@ -58,7 +59,13 @@ export function TakeawayOrderList({
       {orders.isError && <p role="alert" className="p-5 text-sm text-rose-700">{cashShiftError(orders.error)}</p>}
       {orders.isSuccess && !orders.data.length && (
         <p className="flex-1 bg-slate-50/70 px-4 py-12 text-center text-sm text-slate-600">
-          {status === 'Refunds' ? 'Chưa có đơn hoàn tiền.' : status === 'ReadyForPickup' ? 'Chưa có đơn sẵn sàng nhận món.' : 'Chưa có đơn online chờ xác nhận.'}
+          {status === 'Refunds'
+            ? 'Chưa có đơn hoàn tiền.'
+            : status === 'InProgress'
+              ? 'Chưa có đơn đang chuẩn bị.'
+              : status === 'ReadyForPickup'
+                ? 'Chưa có đơn sẵn sàng nhận món.'
+                : 'Chưa có đơn online chờ xác nhận.'}
         </p>
       )}
       <ul className="min-h-0 max-h-[50dvh] flex-1 space-y-1 overflow-y-auto overscroll-contain bg-slate-50/70 p-2 empty:hidden lg:max-h-none">
@@ -74,7 +81,12 @@ export function TakeawayOrderList({
                 <Icon name="receipt" size={16} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{order.pickupName || 'Khách đặt online'}</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-semibold">{order.pickupName || 'Khách đặt online'}</span>
+                  {order.fulfillmentType === 'Delivery' && (
+                    <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">Lalamove</span>
+                  )}
+                </span>
                 <span className="block truncate text-xs text-slate-500">{order.orderNumber}</span>
               </span>
                 <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-emerald-800">

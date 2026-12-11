@@ -7,6 +7,7 @@ import { cartError } from '../../cart/api/cartApi'
 import { formatCurrency } from '../../../../utils/currency'
 import { getMenuItem, menuError } from '../api/menuApi'
 import { DishImage } from './DishImage'
+import { OptionGroupsPicker } from '../../components/OptionGroupsPicker'
 import type { Dish } from '../types/types'
 export function DishOptionModal({
   itemId,
@@ -109,12 +110,12 @@ function DishOptionsForm({
   async function add() {
     if (!available || refreshing || cart.pending) return
     if (cart.table?.tableSessionId !== sessionId) {
-      setError('Your table session changed. Scan your table QR again.')
+      setError('Phiên bàn đã thay đổi. Vui lòng quét lại mã QR tại bàn.')
       return
     }
     if (invalidGroup) {
       setError(
-        'Please check your choices for ' + invalidGroup.optionGroupName + '.',
+        `Vui lòng chọn từ ${invalidGroup.minSelection} đến ${invalidGroup.maxSelection} tùy chọn cho ${invalidGroup.optionGroupName}.`,
       )
       return
     }
@@ -167,78 +168,14 @@ function DishOptionsForm({
             </p>
           )}
         </div>
-        {dish.optionGroups.map((g) => (
-          <fieldset key={g.optionGroupId}>
-            <legend className="font-semibold">{g.optionGroupName}</legend>
-            <div className="mt-3 space-y-2">
-              {g.options.map((o) => {
-                const count = selected[o.optionId] ?? 0
-                const total = g.options.reduce(
-                  (sum, option) => sum + (selected[option.optionId] ?? 0),
-                  0,
-                )
-                function changeCount(quantity: number) {
-                  setError('')
-                  setSelected((previous) => ({ ...previous, [o.optionId]: quantity }))
-                }
-                return (
-                  <div
-                    key={o.optionId}
-                    className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm ${count ? 'border-brand bg-mint' : 'border-stone-200'}`}
-                  >
-                    {g.maxSelection === 1 && count <= 1 && (
-                      <input
-                        type="checkbox"
-                        aria-label={o.optionName}
-                        className="accent-brand"
-                        checked={count > 0}
-                        disabled={!o.canSelect && count === 0}
-                        onChange={() => {
-                          if (count) return changeCount(0)
-                          setError('')
-                          const cleared = Object.fromEntries(
-                            g.options.map((option) => [option.optionId, 0]),
-                          )
-                          setSelected((previous) => ({ ...previous, ...cleared, [o.optionId]: 1 }))
-                        }}
-                      />
-                    )}
-                    <span className="min-w-0 flex-1">
-                      {o.optionName}
-                      {!o.canSelect && <span className="block text-xs text-muted">Không khả dụng</span>}
-                    </span>
-                    <span className="shrink-0">
-                      {o.extraPrice > 0 ? '+' + formatCurrency(o.extraPrice) : 'Đã bao gồm'}
-                    </span>
-                    {(g.maxSelection !== 1 || count > 1) && (
-                      <div className="ml-auto flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          aria-label={`Giảm ${o.optionName}`}
-                          disabled={count === 0}
-                          onClick={() => changeCount(count - 1)}
-                          className="size-9 rounded-lg hover:bg-emerald-50 disabled:opacity-30"
-                        >
-                          −
-                        </button>
-                        <span className="min-w-5 text-center tabular-nums">{count}</span>
-                        <button
-                          type="button"
-                          aria-label={`Tăng ${o.optionName}`}
-                          disabled={!o.canSelect || total >= g.maxSelection || count >= 1000}
-                          onClick={() => changeCount(count + 1)}
-                          className="size-9 rounded-lg hover:bg-emerald-50 disabled:opacity-30"
-                        >
-                          +
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </fieldset>
-        ))}
+        <OptionGroupsPicker
+          groups={dish.optionGroups}
+          selected={selected}
+          onChange={(updater) => {
+            setError('')
+            setSelected(updater)
+          }}
+        />
         <label className="block text-sm font-semibold" htmlFor="dish-note">
           Ghi chú cho bếp{' '}
           <span className="font-normal text-muted">(không bắt buộc)</span>

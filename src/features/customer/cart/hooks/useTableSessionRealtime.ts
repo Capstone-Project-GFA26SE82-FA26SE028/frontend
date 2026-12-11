@@ -39,6 +39,7 @@ export function useTableSessionRealtime(sessionId?: string) {
     const menuKey = ['customer-menu', sessionId]
     const menuDetailKey = ['customer-menu-detail', sessionId]
     const ordersKey = ['customer-orders', sessionId]
+    const cancellationRequestsKey = ['customer-cancellation-requests', sessionId]
     const checkoutOrderPrefix = ['customer-checkout-order', sessionId]
     const staffCallKey = ['customer', 'staff-call', sessionId]
     const paymentRequestKey = ['customer-payment-request', sessionId]
@@ -99,6 +100,7 @@ export function useTableSessionRealtime(sessionId?: string) {
     connection.on('OrdersUpdated', (payload: TableSessionOrdersRealtimeEvent) => {
       if (disposed || !payload || payload.tableSessionId !== sessionId) return
       void queryClient.invalidateQueries({ queryKey: ordersKey })
+      void queryClient.invalidateQueries({ queryKey: cancellationRequestsKey })
       void queryClient.invalidateQueries({ queryKey: checkoutOrderPrefix })
 
       if (payload.action === 'confirmed') {
@@ -116,6 +118,10 @@ export function useTableSessionRealtime(sessionId?: string) {
       } else if (payload.action === 'cancellation_rejected') {
         toast.info('Yêu cầu hủy món đã bị từ chối.', {
           toastId: 'order-realtime-cancel-rejected',
+        })
+      } else if (payload.action === 'returned_by_staff') {
+        toast.info('Nhân viên đã cập nhật món trả lại cho bàn.', {
+          toastId: 'order-realtime-returned-by-staff',
         })
       }
     })

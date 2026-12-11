@@ -1,5 +1,9 @@
 import { formatCurrency } from '../../../../utils/currency'
-import type { CustomerOrder } from '../types/types'
+import type {
+  CustomerCancellationRequest,
+  CustomerOrder,
+  OrderLine,
+} from '../types/types'
 import { OrderStatusBadge } from './OrderStatusBadge'
 
 const orderSteps = [
@@ -30,9 +34,13 @@ function getCurrentStep(order: CustomerOrder) {
 export function OrderTrackingCard({
   order,
   tableCode,
+  requestsByItem,
+  onCancelItem,
 }: {
   order: CustomerOrder
   tableCode?: string
+  requestsByItem?: Map<string, CustomerCancellationRequest>
+  onCancelItem?: (order: CustomerOrder, item: OrderLine) => void
 }) {
   const progress = getCurrentStep(order)
   return (
@@ -80,34 +88,78 @@ export function OrderTrackingCard({
         </ol>
       )}
       <div className="mt-5 divide-y divide-stone-100 border-y border-stone-100">
-        {order.items.map((item) => (
-          <div key={item.orderItemId} className="flex gap-3 py-4">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-3">
-                <p className="min-w-0 break-words text-sm font-semibold">
-                  {item.quantity} x {item.nameSnapshot}
-                </p>
-                <span className="shrink-0 text-sm font-semibold">
-                  {formatCurrency(item.lineTotal)}
-                </span>
-              </div>
-              {item.options.map((option) => (
-                <p key={option.optionId} className="mt-1 text-xs text-muted">
-                  {option.name}
-                  {option.quantity > 1 ? ' x ' + option.quantity : ''}
-                </p>
-              ))}
-              {item.note && (
-                <p className="mt-1 break-words text-xs text-muted">
-                  Ghi chú: {item.note}
-                </p>
-              )}
-              <div className="mt-2">
-                <OrderStatusBadge status={item.status} />
+        {order.items.map((item) => {
+          const remaining =
+            item.remainingQuantity ??
+            item.quantity - (item.cancelledQuantity ?? 0)
+          const latestRequest = requestsByItem?.get(item.orderItemId)
+          const hasPending = latestRequest?.status === 'Pending'
+          const canRequestCancel =
+            Boolean(onCancelItem) &&
+            !hasPending &&
+            ['PendingConfirmation', 'Confirmed', 'Ready'].includes(
+              order.status,
+            ) &&
+            ['PendingConfirmation', 'Pending', 'Hold'].includes(item.status) &&
+            remaining > 0
+
+          return (
+            <div key={item.orderItemId} className="flex gap-3 py-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 break-words text-sm font-semibold">
+                    {remaining > 0 ? remaining : item.quantity} x{' '}
+                    {item.nameSnapshot}
+                  </p>
+                  <span className="shrink-0 text-sm font-semibold">
+                    {formatCurrency(item.lineTotal)}
+                  </span>
+                </div>
+                {item.options.map((option) => (
+                  <p key={option.optionId} className="mt-1 text-xs text-muted">
+                    {option.name}
+                    {option.quantity > 1 ? ' x ' + option.quantity : ''}
+                  </p>
+                ))}
+                {item.note && (
+                  <p className="mt-1 break-words text-xs text-muted">
+                    Ghi chú: {item.note}
+                  </p>
+                )}
+                {(item.cancelledQuantity ?? 0) > 0 &&
+                  item.status !== 'Cancelled' && (
+                    <p className="mt-1 text-xs text-muted">
+                      Đã hủy {item.cancelledQuantity}/{item.quantity} phần
+                    </p>
+                  )}
+                {hasPending && latestRequest && (
+                  <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+                    Đang chờ duyệt hủy {latestRequest.quantity} phần ·{' '}
+                    {latestRequest.reason}
+                  </p>
+                )}
+                {latestRequest?.status === 'Rejected' && (
+                  <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
+                    Từ chối hủy:{' '}
+                    {latestRequest.decisionReason || latestRequest.reason}
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <OrderStatusBadge status={item.status} />
+                  {canRequestCancel && (
+                    <button
+                      type="button"
+                      onClick={() => onCancelItem?.(order, item)}
+                      className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50"
+                    >
+                      Yêu cầu hủy
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
       <div className="mt-4 flex justify-between gap-3 text-sm font-bold">
         <span>Tổng tiền đơn</span>

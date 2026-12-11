@@ -11,8 +11,10 @@ Creates use POST; replacements use PUT with the original `expectedUserId`;
 removals use DELETE with `expectedUserId` as a query parameter. The original
 assignment remains the concurrency precondition while the form is open.
 After a conflict, close the form and reopen the refreshed row before retrying.
-The server enforces pending/cooking task constraints. An employee may handle
-multiple stations; the UI does not add a restriction absent from the backend.
+The server enforces pending/cooking task constraints when removing or replacing
+the last chef at a station. Multiple chefs may be assigned to the same station,
+and an employee may handle multiple stations; KDS access for kitchen staff is
+scoped to their assigned stations.
 
 Queries and local form state are scoped by authenticated user and restaurant.
 No sample data or optimistic assignment writes are used.

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Modal } from '../../../../components/Modal/Modal'
+import { sameCartLine } from '../../cart/cartHelpers'
 import { TakeawayDishOptionsForm } from '../../takeaway-menu/components/TakeawayDishOptionsForm'
 import { getTakeawayMenu } from '../../takeaway-menu/api/takeawayMenuApi'
 import type { TakeawayCartEditTarget } from '../types/types'
@@ -66,14 +67,24 @@ export function TakeawayCartEditModal({
               disabled={blocked || cart?.version !== editing.version}
               onAdd={async (line) => {
                 if (!cart) return
-                if (
-                  await model.changeItems(
-                    cart.items.map((item, index) =>
-                      index === editing.index ? line : item,
-                    ),
-                    editing.version,
-                  )
+                const nextItems = cart.items.map((item) => ({
+                  ...item,
+                  options: item.options.map((o) => ({ ...o })),
+                }))
+                const matchIndex = nextItems.findIndex(
+                  (item, index) =>
+                    index !== editing.index && sameCartLine(item, line),
                 )
+                if (
+                  matchIndex >= 0 &&
+                  nextItems[matchIndex].quantity + line.quantity <= 1000
+                ) {
+                  nextItems[matchIndex].quantity += line.quantity
+                  nextItems.splice(editing.index, 1)
+                } else {
+                  nextItems[editing.index] = line
+                }
+                if (await model.changeItems(nextItems, editing.version))
                   onClose()
               }}
             />

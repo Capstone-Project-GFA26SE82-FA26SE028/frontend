@@ -6,6 +6,8 @@ export type Restaurant = {
   taxCode: string | null
   logoUrl: string | null
   timeZone: string
+  latitude?: number | null
+  longitude?: number | null
   openingHours: { dayOfWeek: number; openAt: string; closeAt: string }[]
 }
 export type RestaurantQuery = {

@@ -34,7 +34,12 @@ export async function printTakeawayOrder(order: CashierTakeawayOrder) {
     const heading = doc.createElement('h1')
     heading.textContent = 'PHIẾU ĐƠN MANG ĐI'
     header.append(heading)
-    for (const value of [order.orderNumber, order.pickupName, new Date(order.createdAt).toLocaleString('vi-VN')]) {
+    for (const value of [
+      order.orderNumber,
+      order.pickupName,
+      order.fulfillmentType === 'Delivery' && order.deliveryAddress ? `Giao tới: ${order.deliveryAddress}` : null,
+      new Date(order.createdAt).toLocaleString('vi-VN'),
+    ]) {
       if (!value) continue
       const text = doc.createElement('div')
       text.textContent = value
@@ -62,6 +67,13 @@ export async function printTakeawayOrder(order: CashierTakeawayOrder) {
       }
       row.insertCell().textContent = String(item.quantity)
       row.insertCell().textContent = formatCurrency(item.lineTotal)
+    }
+
+    if (order.fulfillmentType === 'Delivery' && (order.deliveryFee ?? 0) > 0) {
+      const feeRow = rows.insertRow()
+      feeRow.insertCell().textContent = 'Phí giao hàng Lalamove'
+      feeRow.insertCell().textContent = '1'
+      feeRow.insertCell().textContent = formatCurrency(order.deliveryFee ?? 0)
     }
 
     const footer = doc.createElement('footer')

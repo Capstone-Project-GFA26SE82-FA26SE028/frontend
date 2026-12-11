@@ -1,5 +1,12 @@
 import type { CashierBill, CashierTable } from './types'
 
+export type BillItemReturn = {
+  orderItemId: string
+  quantity: number
+  kind: 'Unused'
+  reason: string
+}
+
 export type JointBillInput = {
   primarySessionId: string
   tableSessionIds: string[]
@@ -7,6 +14,7 @@ export type JointBillInput = {
   phoneNumber: string | null
   confirmLoyaltyCustomer: boolean
   voucherCode: string | null
+  returns?: BillItemReturn[]
 }
 
 export type JointBillPreview = {
@@ -26,6 +34,9 @@ export type JointBillPreviewLine = {
   sourceTableCode: string | null
   item: CashierBill['items'][number]['item']
   quantity: number
+  returnedQuantity?: number
+  billableQuantity?: number
+  maxReturnQuantity?: number
   billableLineTotal: number | null
   isBillable: boolean
 }
@@ -38,6 +49,8 @@ export type JointBill = {
   status: 'Preview' | 'PreviewChanged' | 'Preparing' | 'Prepared' | 'Printed' | 'Paid' | 'Cancelling' | 'Cancelled'
   preview: JointBillPreview
   canCreate?: boolean
+  canEditReturns?: boolean
+  returnStatus?: 'None' | 'Draft' | 'Pending' | 'Committed' | 'ReversalPending' | 'Voided'
   canPrint: boolean
   canPay: boolean
   canRecall: boolean
