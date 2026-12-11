@@ -50,7 +50,7 @@ export function SplitBillModal({
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<Record<string, number>>({})
   const [cashInput, setCashInput] = useState('')
-  const [qrImage, setQrImage] = useState<string | null>(null)
+  const [generatedQr, setGeneratedQr] = useState<{ code: string; url: string } | null>(null)
   const createKey = useRef<string | null>(null)
   const payKey = useRef<{ collectionId: string; key: string } | null>(null)
   const qrKey = useRef<{ collectionId: string; key: string } | null>(null)
@@ -119,28 +119,30 @@ export function SplitBillModal({
   )
   const draftAmount = activeDraft?.preview.amount.totalAmount ?? 0
 
+  const qrCode = pendingQrAttempt?.qrCode
+  const qrImage = generatedQr?.code === qrCode ? generatedQr?.url : null
+
   useEffect(() => {
+    if (!qrCode) return
     let active = true
-    if (!pendingQrAttempt?.qrCode) {
-      setQrImage(null)
-      return
-    }
-    void toDataURL(pendingQrAttempt.qrCode, { margin: 4, width: 320 })
+    void toDataURL(qrCode, { margin: 4, width: 320 })
       .then((url) => {
-        if (active) setQrImage(url)
+        if (active) setGeneratedQr({ code: qrCode, url })
       })
       .catch(() => {
-        if (active) setQrImage(null)
+        if (active) setGeneratedQr(null)
       })
     return () => {
       active = false
     }
-  }, [pendingQrAttempt?.qrCode])
+  }, [qrCode])
 
+  const activeCollectionId = activeDraft?.paymentCollectionId
+  const pendingQrAttemptId = pendingQrAttempt?.attemptId
   useEffect(() => {
-    if (!activeDraft || !pendingQrAttempt) return
+    if (!activeCollectionId || !pendingQrAttemptId) return
     const timer = window.setInterval(() => {
-      void reconcileSplitCollectionPayOs(restaurantId, activeDraft.paymentCollectionId)
+      void reconcileSplitCollectionPayOs(restaurantId, activeCollectionId)
         .then(async (updated) => {
           if (updated.status === 'Paid') {
             await queryClient.invalidateQueries({ queryKey: ['cashier'] })
@@ -163,8 +165,8 @@ export function SplitBillModal({
     }, 3500)
     return () => window.clearInterval(timer)
   }, [
-    activeDraft?.paymentCollectionId,
-    pendingQrAttempt?.attemptId,
+    activeCollectionId,
+    pendingQrAttemptId,
     restaurantId,
     billId,
     queryClient,
@@ -199,7 +201,7 @@ export function SplitBillModal({
       cancelSplitCollection(restaurantId, collectionId),
     onSuccess: async () => {
       setCashInput('')
-      setQrImage(null)
+      setGeneratedQr(null)
       await queryClient.invalidateQueries({ queryKey: ['cashier'] })
     },
   })
@@ -303,7 +305,7 @@ export function SplitBillModal({
     mutationFn: (collectionId: string) =>
       cancelSplitCollectionQr(restaurantId, collectionId),
     onSuccess: async () => {
-      setQrImage(null)
+      setGeneratedQr(null)
       await queryClient.invalidateQueries({ queryKey: ['cashier'] })
     },
   })

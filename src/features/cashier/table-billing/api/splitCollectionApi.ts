@@ -11,29 +11,6 @@ type ApiResponse<T> = {
   result: T
 }
 
-export async function returnSessionItem(
-  restaurantId: string,
-  tableSessionId: string,
-  payload: { orderItemId: string; quantity: number; reason: string },
-  requestId: string,
-) {
-  const { data } = await axiosClient.post<ApiResponse<{ status: string }>>(
-    `/table-sessions/${tableSessionId}/cancellation-requests/staff-return`,
-    payload,
-    {
-      headers: {
-        'X-Restaurant-Id': restaurantId,
-        'Idempotency-Key': requestId,
-      },
-      timeout: 50_000,
-    },
-  )
-  if (!data.isSuccess) {
-    throw new Error(data.message || 'Không thể trả lại món.')
-  }
-  return data.result
-}
-
 export type SplitCollectionRequest = {
   cashShiftId: string
   billIds: string[]
