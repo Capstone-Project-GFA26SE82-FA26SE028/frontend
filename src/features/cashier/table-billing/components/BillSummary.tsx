@@ -5,6 +5,7 @@ type SummaryLine = {
   billLineId: string
   tableSessionRef?: string | null
   sourceTableCode?: string | null
+  sourceTableCodes?: string[]
   comboGroupRef?: string | null
   item: CashierBill['items'][number]['item']
   quantity: number
@@ -29,10 +30,13 @@ function groupBillItems(items: SummaryLine[], combineTables = false) {
     const group = groups.get(key)
     if (group) {
       group.quantity += line.quantity
+      if (line.sourceTableCode && !group.sourceTableCodes?.includes(line.sourceTableCode)) {
+        group.sourceTableCodes?.push(line.sourceTableCode)
+      }
       group.returnedQuantity = (group.returnedQuantity ?? 0) + (line.returnedQuantity ?? 0)
       if (group.lineTotal !== null && line.lineTotal !== null) group.lineTotal += line.lineTotal
     } else {
-      groups.set(key, { ...line })
+      groups.set(key, { ...line, sourceTableCodes: line.sourceTableCode ? [line.sourceTableCode] : [] })
     }
   }
   return [...groups.values()]
@@ -69,7 +73,7 @@ export function BillSummary({
     returnedQuantity: line.returnedQuantity,
     unitPriceSnapshot: line.unitPrice,
     lineTotal: line.isBillable ? line.billableLineTotal : null,
-  })) ?? bill.items.map((line) => ({ ...line, returnedQuantity: line.item.returnedQuantity })))
+  })) ?? bill.items.map((line) => ({ ...line, returnedQuantity: line.item.returnedQuantity })), combineReceiptItems)
   function renderItems(rows: SummaryLine[], forReceipt: boolean, showTable: boolean) {
     return (
         <table data-receipt={forReceipt || undefined} className="w-full text-left text-sm">
@@ -94,7 +98,7 @@ export function BillSummary({
                   {((showTable && line.sourceTableCode) || (preview && line.item.status)) && (
                     <p className="mt-0.5 text-xs text-slate-500">
                       {[
-                        showTable && line.sourceTableCode && `Bàn ${line.sourceTableCode}`,
+                        showTable && line.sourceTableCodes?.length && `Bàn ${line.sourceTableCodes.join(' · ')}`,
                         preview && (line.lineTotal === null ? 'Chờ xác nhận'
                           : line.item.status && (line.item.status === 'Served' ? 'Đã phục vụ' : 'Chưa phục vụ')),
                       ].filter(Boolean).join(' · ')}
