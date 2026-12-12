@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios'
 import { axiosClient } from '../../../../api/axiosClient'
-import type { JointBill, JointBillInput } from '../types/jointBill'
+import type { JointBill, JointBillInput, SessionItemCollectionQuote } from '../types/jointBill'
 import type { BillPayOsPayment } from '../types/types'
 import { getBillPayOsPayment } from './billApi'
 
@@ -93,4 +93,94 @@ export async function reconcileJointBillPayOs(restaurantId: string, billId: stri
     if (!items.length || page * pageSize >= totalCount) break
   }
   return null
+}
+
+export async function previewSessionItemCollection(
+  restaurantId: string,
+  input: JointBillInput,
+  items: { orderItemRef: string; quantity: number }[],
+  signal: AbortSignal,
+) {
+  const { data } = await axiosClient.post<Response>(
+    `/restaurants/${restaurantId}/table-sessions/${input.primarySessionId}/item-collections/preview`,
+    {
+      cashShiftId: input.cashShiftId,
+      phoneNumber: input.phoneNumber,
+      confirmLoyaltyCustomer: input.confirmLoyaltyCustomer,
+      voucherCode: input.voucherCode,
+      returns: input.returns ?? [],
+      items,
+    },
+    { signal, headers: { 'X-Restaurant-Id': restaurantId } },
+  )
+  const quote: SessionItemCollectionQuote | undefined = data.result?.preview.itemCollection
+  if (!data.isSuccess || !quote) {
+    throw new Error(data.message || 'Không thể xem tạm tính phần tách.')
+  }
+  if (typeof quote.previewToken !== 'string' || !quote.previewToken.trim()) {
+    throw new Error('Máy chủ chưa trả mã xác nhận tạm tính phần tách. Vui lòng kiểm tra phiên bản backend.')
+  }
+  return quote
+}
+
+export async function createSessionItemCollection(
+  restaurantId: string,
+  input: JointBillInput,
+  items: { orderItemRef: string; quantity: number }[],
+  previewToken: string,
+  requestId: string,
+) {
+  const { data } = await axiosClient.post<Response>(
+    `/restaurants/${restaurantId}/table-sessions/${input.primarySessionId}/item-collections`,
+    {
+      cashShiftId: input.cashShiftId,
+      phoneNumber: input.phoneNumber,
+      confirmLoyaltyCustomer: input.confirmLoyaltyCustomer,
+      voucherCode: input.voucherCode,
+      returns: input.returns ?? [],
+      items,
+      previewToken,
+    },
+    { headers: { 'X-Restaurant-Id': restaurantId, 'Idempotency-Key': requestId } },
+  )
+  if (!data.isSuccess || !data.result?.itemCollectionDraft) {
+    throw new Error(data.message || 'Không thể tạo phiếu tách.')
+  }
+  return data.result.itemCollectionDraft
+}
+
+export async function cancelSessionItemCollection(
+  restaurantId: string,
+  input: JointBillInput,
+  collectionId: string,
+) {
+  await axiosClient.post<Response>(
+    `/restaurants/${restaurantId}/table-sessions/${input.primarySessionId}/item-collections/${collectionId}/cancel`,
+    { cashShiftId: input.cashShiftId },
+    { headers: { 'X-Restaurant-Id': restaurantId } },
+  )
+}
+
+type SplitPayment = {
+  status: string
+  code: string
+  attempts: { status: string; methodCode: string; changeAmount?: number | null; qrCode?: string; reconciliationReason?: string }[]
+}
+
+export async function splitPayment(
+  restaurantId: string,
+  id: string,
+  action: '' | 'payments/cash' | 'payments/payos' | 'payments/payos/cancel' | 'reconcile' = '',
+  body?: { cashShiftId: string; cashReceived?: number },
+  key?: string,
+) {
+  const { data } = await axiosClient.request<{ isSuccess: boolean; result?: SplitPayment; message?: string }>({
+    url: `/restaurants/${restaurantId}/payment-collections/${id}${action ? '/' + action : ''}`,
+    method: action ? 'POST' : 'GET',
+    data: body,
+    timeout: 50000,
+    headers: { 'X-Restaurant-Id': restaurantId, 'Idempotency-Key': key },
+  })
+  if (!data.isSuccess || !data.result) throw new Error(data.message || 'Không thể kiểm tra phiếu tách.')
+  return data.result
 }

@@ -25,6 +25,7 @@ export type JointBillPreview = {
   items?: JointBillPreviewLine[]
   sessions: { tableSessionId: string; tables: CashierTable[]; totalAmount: number }[]
   bill: CashierBill
+  itemCollection?: SessionItemCollectionQuote
 }
 
 export type JointBillPreviewLine = {
@@ -42,6 +43,7 @@ export type JointBillPreviewLine = {
 }
 
 export type JointBill = {
+  itemCollectionDraft?: SessionItemCollectionDraft | null
   code?: string | null
   jointBillId: string | null
   billId: string | null
@@ -55,4 +57,34 @@ export type JointBill = {
   canPay: boolean
   canRecall: boolean
   canCancel: boolean
+}
+
+type ItemCollectionAmount = {
+  subTotal: number
+  discountAmount: number
+  vatAmount: number
+  serviceAmount: number
+  totalAmount: number
+}
+
+export type SessionItemCollectionQuote = {
+  previewToken: string
+  activeDraft?: SessionItemCollectionDraft | null
+  toCollect: ItemCollectionAmount
+  remainingAfter: ItemCollectionAmount
+  items: {
+    orderItemRef: string
+    quantity: number
+    paidQuantity: number
+    reservedQuantity: number
+    remainingQuantity: number
+    availableQuantity: number
+  }[]
+}
+
+export type SessionItemCollectionDraft = {
+  collectionId: string
+  status: 'Draft' | 'Paid' | 'Cancelled'
+  amount: ItemCollectionAmount
+  items: { orderItemRef: string; quantity: number }[]
 }

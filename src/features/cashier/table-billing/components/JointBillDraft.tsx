@@ -11,17 +11,18 @@ import type { BillingEntry } from '../types/types'
 import { money } from '../utils/billingDisplay'
 import { BillSummary } from './BillSummary'
 import { BillVoucherPicker } from './BillVoucherPicker'
+import { SplitBillModal } from './SplitBillModal'
 import { ReturnItemsModal } from './ReturnItemsModal'
 
-export function JointBillDraft({ entry, counter, restaurantId, cashShiftId, onPrepareSplit }: {
+export function JointBillDraft({ entry, counter, restaurantId, cashShiftId }: {
   entry: BillingEntry
   counter: ReturnType<typeof useTableBillingList>
   restaurantId: string
   cashShiftId: string
-  onPrepareSplit: (sessionId: string) => void
 }) {
   const [extraSessions, setExtraSessions] = useState<string[]>([])
   const [tableSelection, setTableSelection] = useState<string[] | null>(null)
+  const [showItemCollection, setShowItemCollection] = useState(false)
   const [showReturns, setShowReturns] = useState(false)
   const [returns, setReturns] = useState<BillItemReturn[]>([])
   const [phone, setPhone] = useState('')
@@ -66,6 +67,7 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId, onPr
     },
   })
   const details = preview.data?.preview
+  const splitDraft = preview.data?.itemCollectionDraft
   const returnableItems = details?.items?.filter((line) => (line.maxReturnQuantity ?? 0) > 0) ?? []
   const pendingOrderCount = details?.pendingOrderCount ?? 0
   const canCreate = !!details && !pendingOrderCount && details.bill.items.length > 0 &&
@@ -198,17 +200,14 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId, onPr
                 Gộp hóa đơn
               </button>
               <button type="button" aria-haspopup="dialog"
-                className="block w-full rounded-md px-3 py-2 text-left text-slate-700 hover:bg-emerald-50 disabled:text-slate-400 disabled:hover:bg-transparent"
-                disabled={editingDisabled || usePreviewToCreate || dirty || !canCreate} onClick={(event) => {
+                className="block w-full rounded-md px-3 py-2 text-left font-medium text-slate-700 hover:bg-emerald-50 disabled:text-slate-400"
+                disabled={editingDisabled || multi || !details}
+                onClick={(event) => {
                   const menu = event.currentTarget.closest('details')
                   if (menu) menu.open = false
-                  onPrepareSplit(entry.tableSessionId)
-                  counter.prepare.mutate(entry)
+                  setShowItemCollection(true)
                 }}>
-                <span className="block font-medium">Tách hóa đơn</span>
-                <span className="block text-xs text-slate-500">
-                  {multi ? 'Chỉ tách cho từng bàn' : 'Chọn từng món để thu riêng'}
-                </span>
+                Tách hóa đơn
               </button>
               <button type="button" aria-haspopup="dialog"
                 className="block w-full rounded-md px-3 py-2 text-left font-medium text-slate-700 hover:bg-emerald-50 disabled:text-slate-400"
@@ -223,6 +222,10 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId, onPr
             </div>
           </details>
         </div>
+        {showItemCollection && details && (
+          <SplitBillModal restaurantId={restaurantId} input={input}
+            lines={details.items ?? []} onClose={() => setShowItemCollection(false)} />
+        )}
         {showReturns && (
           <ReturnItemsModal items={returnableItems} returns={returns}
             table={`Bàn ${entry.tables.map((table) => table.tableCode).join(' · ')}`}
@@ -333,6 +336,17 @@ export function JointBillDraft({ entry, counter, restaurantId, cashShiftId, onPr
           )}
         </div>
       </div>
+      {splitDraft?.status === 'Draft' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 bg-amber-50 px-4 py-3 text-sm">
+          <div>
+            <p className="font-semibold text-amber-950">Bàn đang có phiếu tách</p>
+            <p className="text-amber-800">{money.format(splitDraft.amount.totalAmount)} đang chờ xử lý</p>
+          </div>
+          <button type="button" className="btn-secondary" onClick={() => setShowItemCollection(true)}>
+            Xem phiếu tách
+          </button>
+        </div>
+      )}
       {details && !preview.isError && <BillSummary bill={details.bill} paid={false} preview previewItems={details.items} />}
       <div className="bg-slate-50/50 px-4 pb-4">
         <button type="button" className="btn-primary w-full"
