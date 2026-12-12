@@ -1,5 +1,6 @@
+import { Link } from 'react-router-dom'
 import type { TakeawayCart } from '../types/types'
-export function TakeawayCartSummary({ cart }: { cart: TakeawayCart }) {
+export function TakeawayCartSummary({ cart, checkoutTo }: { cart: TakeawayCart; checkoutTo?: string }) {
   return (
     <aside className="panel h-fit p-6 lg:sticky lg:top-28">
       <h2 className="text-xl font-bold">Tóm tắt đơn hàng</h2>
@@ -27,6 +28,11 @@ export function TakeawayCartSummary({ cart }: { cart: TakeawayCart }) {
         <p role="alert" className="text-sm text-amber-800">
           {cart.quote.message || 'Một số món cần được kiểm tra lại.'}
         </p>
+      )}
+      {checkoutTo && cart.quote?.isValid && cart.quote.totalAmount !== null && (
+        <Link to={checkoutTo} className="btn-primary w-full">
+          Tiếp tục đặt món
+        </Link>
       )}
       <p className="mt-4 text-xs leading-5 text-muted">
         Thuế, phí và giảm giá sẽ được xác nhận trên hóa đơn cuối cùng.

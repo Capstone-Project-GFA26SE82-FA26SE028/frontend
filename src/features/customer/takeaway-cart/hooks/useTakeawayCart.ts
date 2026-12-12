@@ -1,3 +1,4 @@
+import { sameTakeawayCartLine } from '../takeawayCartHelpers'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
@@ -71,18 +72,7 @@ export function useTakeawayCart(restaurantId: string, enabled = true) {
       setNeedsReload(true)
       throw new Error('Giỏ hàng đã hết hạn. Vui lòng tải lại.')
     }
-    const optionKey = (item: TakeawayCartLine) =>
-      JSON.stringify(
-        [...item.options]
-          .sort((a, b) => a.optionId.localeCompare(b.optionId))
-          .map((option) => [option.optionId, option.quantity]),
-      )
-    const index = current.items.findIndex(
-      (item) =>
-        item.itemId === line.itemId &&
-        (item.note?.trim() || '') === (line.note?.trim() || '') &&
-        optionKey(item) === optionKey(line),
-    )
+    const index = current.items.findIndex((item) => sameTakeawayCartLine(item, line))
     const items = current.items.map((item, i) =>
       i === index ? { ...item, quantity: item.quantity + line.quantity } : item,
     )

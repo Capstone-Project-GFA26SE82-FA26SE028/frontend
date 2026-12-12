@@ -1,5 +1,6 @@
 import { Modal } from '../../../../components/Modal/Modal'
 import { Icon } from '../../../../components/Icon/Icon'
+import { formatCurrency } from '../../../../utils/currency'
 import type { TakeawayDish, TakeawaySelection } from '../types/types'
 import { useState } from 'react'
 import { TakeawayDishOptionsForm } from './TakeawayDishOptionsForm'
@@ -27,7 +28,7 @@ export function TakeawayDishDetail({
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   return (
-    <Modal title={dish.itemName} onClose={onClose}>
+    <Modal title="Chi tiết món" onClose={onClose}>
       <div className="space-y-5 p-6">
         <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl bg-mint">
           {dish.imageUrl &&
@@ -45,17 +46,18 @@ export function TakeawayDishDetail({
             <Icon name="utensils" size={40} className="text-brand/35" />
           )}
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm text-muted">{dish.categoryName}</span>
-          <p className="text-xl font-bold text-brand">
-            {dish.price === null
-              ? 'Chưa có giá'
-              : dish.price.toLocaleString('vi-VN') + ' đ'}
+        <div>
+          <p className="eyebrow">{dish.categoryName}</p>
+          <h3 className="mt-2 text-2xl font-bold">{dish.itemName}</h3>
+          {dish.description && (
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {dish.description}
+            </p>
+          )}
+          <p className="mt-3 text-lg font-semibold text-brand">
+            {dish.price === null ? 'Chưa có giá' : formatCurrency(dish.price)}
           </p>
         </div>
-        {dish.description && (
-          <p className="text-sm leading-6 text-muted">{dish.description}</p>
-        )}
         {dish.preparationTimeMinutes !== null && (
           <p className="text-sm text-muted">
             Thời gian chuẩn bị: {dish.preparationTimeMinutes} phút

@@ -8,7 +8,7 @@ import { cartError } from '../api/cartApi'
 import { formatCurrency } from '../../../../utils/currency'
 import { getMenuItem, menuError } from '../../menu/api/menuApi'
 import { DishImage } from '../../menu/components/DishImage'
-import { OptionGroupsPicker } from '../../components/OptionGroupsPicker'
+import { CartOptionGroupsPicker } from './CartOptionGroupsPicker'
 import type { Dish } from '../../menu/types/types'
 export function CartEditModal({
   sessionId,
@@ -195,7 +195,7 @@ function CartEditForm({
             lưu.
           </p>
         )}
-        <OptionGroupsPicker
+        <CartOptionGroupsPicker
           groups={dish.optionGroups}
           selected={selected}
           onChange={(updater) => {

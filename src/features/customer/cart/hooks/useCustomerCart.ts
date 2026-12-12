@@ -64,14 +64,15 @@ export function useCustomerCart() {
         if (!items[action.index])
           throw new Error('Dòng món này đã thay đổi. Vui lòng tải lại giỏ hàng.')
         if (action.kind === 'edit') {
-          const matchIndex = items.findIndex(
-            (line, i) => i !== action.index && sameCartLine(line, action.line),
+          const editedLine = action.line
+          const matchingLine = items.find(
+            (line, index) => index !== action.index && sameCartLine(line, editedLine),
           )
-          if (matchIndex >= 0 && items[matchIndex].quantity + action.line.quantity <= 1000) {
-            items[matchIndex].quantity += action.line.quantity
+          if (matchingLine && matchingLine.quantity + editedLine.quantity <= 1000) {
+            matchingLine.quantity += editedLine.quantity
             items.splice(action.index, 1)
           } else {
-            items[action.index] = action.line
+            items[action.index] = editedLine
           }
         } else if (action.kind === 'remove' || action.quantity === 0)
           items.splice(action.index, 1)
