@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Icon } from '../../../../components/Icon/Icon'
 import { formatCurrency } from '../../../../utils/currency'
-import { OptionGroupsPicker } from '../../components/OptionGroupsPicker'
+import { TakeawayMenuOptionGroupsPicker } from './TakeawayMenuOptionGroupsPicker'
 import type { TakeawayDish, TakeawaySelection } from '../types/types'
 
 export function TakeawayDishOptionsForm({
@@ -102,12 +102,12 @@ export function TakeawayDishOptionsForm({
             quantity,
             note: note.trim() || null,
             options: Object.entries(selected)
-              .filter(([, qty]) => qty > 0)
-              .map(([optionId, qty]) => ({ optionId, quantity: qty })),
+              .filter(([, quantity]) => quantity > 0)
+              .map(([optionId, quantity]) => ({ optionId, quantity })),
           })
-        } catch (err) {
+        } catch (error) {
           setError(
-            err instanceof Error ? err.message : 'Không thể thêm món.',
+            error instanceof Error ? error.message : 'Không thể thêm món.',
           )
         }
       }}
@@ -116,7 +116,7 @@ export function TakeawayDishOptionsForm({
         disabled={pending || !dish.canOrder || dish.price === null}
         className="space-y-5 disabled:opacity-60"
       >
-        <OptionGroupsPicker
+        <TakeawayMenuOptionGroupsPicker
           groups={dish.optionGroups}
           selected={selected}
           onChange={(updater) => {

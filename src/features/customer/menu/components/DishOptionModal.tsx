@@ -7,7 +7,7 @@ import { cartError } from '../../cart/api/cartApi'
 import { formatCurrency } from '../../../../utils/currency'
 import { getMenuItem, menuError } from '../api/menuApi'
 import { DishImage } from './DishImage'
-import { OptionGroupsPicker } from '../../components/OptionGroupsPicker'
+import { MenuOptionGroupsPicker } from './MenuOptionGroupsPicker'
 import type { Dish } from '../types/types'
 export function DishOptionModal({
   itemId,
@@ -168,7 +168,7 @@ function DishOptionsForm({
             </p>
           )}
         </div>
-        <OptionGroupsPicker
+        <MenuOptionGroupsPicker
           groups={dish.optionGroups}
           selected={selected}
           onChange={(updater) => {

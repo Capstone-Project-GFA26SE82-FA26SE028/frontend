@@ -1,13 +1,13 @@
-import { formatCurrency } from '../../../utils/currency'
+import { formatCurrency } from '../../../../utils/currency'
 
-export type OptionGroupItem = {
+type OptionGroupItem = {
   optionId: string
   optionName: string
   extraPrice: number
   canSelect: boolean
 }
 
-export type OptionGroupModel = {
+type OptionGroupModel = {
   optionGroupId: string
   optionGroupName: string
   minSelection: number
@@ -15,14 +15,19 @@ export type OptionGroupModel = {
   options: OptionGroupItem[]
 }
 
-function selectionHint(min: number, max: number) {
-  if (min > 0 && min === max) return `Bắt buộc · Chọn ${min}`
-  if (min > 0) return `Bắt buộc · Chọn ${min}–${max}`
-  if (max === 1) return 'Không bắt buộc · Chọn tối đa 1'
-  return `Không bắt buộc · Chọn tối đa ${max}`
+function selectionHint(minSelection: number, maxSelection: number) {
+  if (minSelection === 0) {
+    return `Không bắt buộc · Chọn tối đa ${maxSelection}`
+  }
+
+  if (minSelection === maxSelection) {
+    return `Bắt buộc · Chọn ${minSelection}`
+  }
+
+  return `Bắt buộc · Chọn ${minSelection}–${maxSelection}`
 }
 
-export function OptionGroupsPicker({
+export function MenuOptionGroupsPicker({
   groups,
   selected,
   onChange,
