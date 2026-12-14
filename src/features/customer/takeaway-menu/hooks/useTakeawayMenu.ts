@@ -50,6 +50,7 @@ export function useTakeawayMenu(restaurantId: string) {
   ]
   const visible = dishes
   const selected = dishes.find((dish) => dish.itemId === selectedId)
+    ?? catalogue.data?.find((dish) => dish.itemId === selectedId)
   return {
     restaurant,
     menu,

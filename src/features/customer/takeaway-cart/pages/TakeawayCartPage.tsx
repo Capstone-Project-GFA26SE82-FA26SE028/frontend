@@ -1,3 +1,6 @@
+import { CustomerChat } from '../../chat/components/CustomerChat'
+import { CartRecommendations } from '../../recommendations/components/CartRecommendations'
+import { TakeawaySuggestedDish } from '../components/TakeawaySuggestedDish'
 import { TakeawayCartList } from '../components/TakeawayCartList'
 import { TakeawayCartSummary } from '../components/TakeawayCartSummary'
 import { TakeawayCartEditModal } from '../components/TakeawayCartEditModal'
@@ -34,6 +37,7 @@ function TakeawayCartContent({ restaurantId }: { restaurantId: string }) {
   useRestaurantMenuRealtime(restaurantId)
   const model = useTakeawayCart(restaurantId)
   const cart = model.cart.data
+  const [suggestedDish, setSuggestedDish] = useState<string | null>(null)
   const [editing, setEditing] = useState<TakeawayCartEditTarget | null>(null)
   const [confirm, setConfirm] = useState<{
     index: number | null
@@ -64,7 +68,7 @@ function TakeawayCartContent({ restaurantId }: { restaurantId: string }) {
       className="flex min-h-dvh flex-col bg-[#faf9f6] text-[#173e32]"
     >
       <HomeHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-8">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 sm:px-8 lg:px-12">
         <div className="mb-4 grid min-h-11 grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-2">
           <Link
             to={'/restaurants/' + restaurantId + '/menu'}
@@ -131,6 +135,7 @@ function TakeawayCartContent({ restaurantId }: { restaurantId: string }) {
           </section>
         ) : cart ? (
           <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
+            <div className="space-y-4">
             <TakeawayCartList
               cart={cart}
               restaurantId={restaurantId}
@@ -138,6 +143,16 @@ function TakeawayCartContent({ restaurantId }: { restaurantId: string }) {
               onEdit={setEditing}
               onChange={model.changeItems}
             />
+              <CartRecommendations
+                key={cart.cartId + ':' + cart.version}
+                restaurantId={restaurantId}
+                cartId={cart.cartId}
+                version={cart.version}
+                disabled={blocked}
+                onReload={model.reload}
+                onSelectDish={setSuggestedDish}
+              />
+            </div>
             <TakeawayCartSummary
               cart={cart}
               checkoutTo={blocked ? undefined : `/restaurants/${restaurantId}/checkout`}
@@ -145,6 +160,11 @@ function TakeawayCartContent({ restaurantId }: { restaurantId: string }) {
           </div>
         ) : null}
       </main>
+      {restaurant.isSuccess && <CustomerChat restaurantId={restaurantId} onSelectDish={setSuggestedDish} />}
+      {suggestedDish && (
+        <TakeawaySuggestedDish key={suggestedDish} itemId={suggestedDish} restaurantId={restaurantId}
+          model={model} onClose={() => setSuggestedDish(null)} />
+      )}
       {editing && (
         <TakeawayCartEditModal
           key={editing.version + ':' + editing.index}

@@ -58,7 +58,7 @@ export function TakeawayDishList({
   return (
     <>
       <p className="mb-4 text-sm text-muted">{dishes.length} món</p>
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {dishes.map((dish) => (
           <TakeawayDishCard
             key={dish.itemId}

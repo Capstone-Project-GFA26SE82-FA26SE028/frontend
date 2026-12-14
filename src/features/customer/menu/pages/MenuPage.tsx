@@ -1,3 +1,4 @@
+import { MenuRecommendations } from '../../recommendations/components/MenuRecommendations'
 import { useState } from 'react'
 import { toast } from 'react-toastify'
 import { Icon } from '../../../../components/Icon/Icon'
@@ -13,11 +14,14 @@ export function MenuPage() {
   return (
     <>
       <MenuBanner />
-      <section id="thuc-don" className="scroll-mt-28 pt-8 sm:pt-10">
+      {m.sessionId && <MenuRecommendations sessionId={m.sessionId} onSelectDish={setSelected} /> }
+      <section id="thuc-don" className={m.sessionId ? "scroll-mt-28 pt-2" : "scroll-mt-28 pt-8 sm:pt-10"}>
         <MenuFilters
           search={m.search}
           category={m.category}
           sort={m.sort}
+          resultCount={m.list.isSuccess ? m.items.length : undefined}
+          updating={m.list.isFetching}
           categories={m.categories}
           onSearchChange={m.setSearch}
           onCategoryChange={m.setCategory}
@@ -52,9 +56,6 @@ export function MenuPage() {
           </div>
         ) : (
           <>
-            <p role="status" className="mb-4 text-sm text-muted">
-              {m.items.length} món{m.list.isFetching ? ' - Đang cập nhật…' : ''}
-            </p>
             {m.items.length ? (
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
                 {m.items.map((d) => (

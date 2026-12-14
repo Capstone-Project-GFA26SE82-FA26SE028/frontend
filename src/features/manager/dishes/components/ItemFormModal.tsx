@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { useIngredientChoices } from '../../recipes/hooks/useIngredients'
+import { useDishDescription } from '../hooks/useDishDescription'
 import { Modal } from '../../../../components/Modal/Modal'
 
 import { Field } from '../../../../components/Field/Field'
@@ -16,6 +19,9 @@ export function ItemFormModal({
   item?: Item
   onClose: () => void
 }) {
+  const [description, setDescription] = useState(item?.description ?? '')
+  const generate = useDishDescription(setDescription)
+  const ingredients = useIngredientChoices()
   const categories = useCategoryChoices()
   const mutation = useCatalogMutation(onClose)
   const image = useItemImageUpload(item?.imageUrl)
@@ -97,10 +103,41 @@ export function ItemFormModal({
               name="description"
               maxLength={2000}
               rows={3}
-              defaultValue={item?.description || ''}
+              value={description}
+              onChange={event => setDescription(event.target.value)}
               className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
           </Field>
+          <div className="space-y-2">
+            <details className="text-sm text-slate-600">
+              <summary className="cursor-pointer">Thêm nguyên liệu và ghi chú cho AI</summary>
+              <div className="mt-2 space-y-2">
+                <fieldset className="min-w-0">
+                  <legend>Nguyên liệu</legend>
+                  <div className="mt-1 max-h-36 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
+                    {ingredients.data?.map(ingredient => (
+                      <label key={ingredient.ingredientId}
+                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-emerald-50">
+                        <input type="checkbox" name="aiIngredients" value={ingredient.ingredientName}
+                          className="size-4 shrink-0 accent-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" />
+                        <span>{ingredient.ingredientName}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                {ingredients.isError && <p role="status">Chưa tải được danh sách nguyên liệu.</p>}
+                <label className="block">
+                  Ghi chú cho AI
+                  <input name="aiNotes" maxLength={300} className="mt-1 block w-full rounded-lg border border-slate-200 p-2 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus-visible:outline-none" />
+                </label>
+              </div>
+            </details>
+            <button type="button" className="btn-secondary" disabled={pending || generate.isPending}
+              onClick={event => { if (event.currentTarget.form) generate.mutate(event.currentTarget.form) }}>
+              {generate.isPending ? 'Đang tạo mô tả…' : 'AI tạo mô tả món'}
+            </button>
+            {generate.isError && <p role="alert" className="text-sm text-amber-800">{generate.error.message}</p>}
+          </div>
           <ItemImagePicker
             imageUrl={image.imageUrl}
             error={image.error}
