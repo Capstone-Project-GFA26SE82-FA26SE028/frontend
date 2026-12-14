@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useAppSelector } from '../../../../app/hooks'
+import { ReportInsightsPanel } from '../components/ReportInsightsPanel'
 import { PageHeading } from '../../../../components/PageHeading/PageHeading'
 import { Panel } from '../../../../components/Panel/Panel'
 import { getReport, type Totals } from '../api/reportApi'
@@ -121,9 +122,11 @@ function ReportWorkspace({
     'DishContributionBeforeRefunds',
     'ExclusiveChannelFilter',
     'PendingDishesExcluded',
+    'DishCostUnavailable',
   ])
   const warnings = [...new Set(reportWarnings
-    .filter((warning) => !informationCodes.has(warning.code))
+    .filter((warning) => !informationCodes.has(warning.code)
+      && warning.message !== 'Một phần dữ liệu chưa đủ để tổng hợp đầy đủ. Báo cáo vẫn hiển thị các khoản đã xác nhận.')
     .map((warning) => warning.message))]
   return (
     <>
@@ -217,6 +220,7 @@ function ReportWorkspace({
           </p>
         )}
       </Panel>
+      {restaurantId && params && <ReportInsightsPanel restaurantId={restaurantId} filters={params} />}
       {params && [period, sales, dishes].some((query) => query.isFetching) && (
         <p role="status">Đang tải báo cáo…</p>
       )}
@@ -240,9 +244,6 @@ function ReportWorkspace({
             <li key={w}>{w}</li>
           ))}
         </ul>
-      )}
-      {(sales.data?.isComplete === false || dishes.data?.isComplete === false || dishes.data?.quantityComplete === false) && (
-        <p role="status" className="mb-4 text-sm text-amber-900">Báo cáo chưa đầy đủ dữ liệu.</p>
       )}
       {sales.data && (
         <>
