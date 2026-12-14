@@ -1,202 +1,120 @@
 import { Link } from 'react-router-dom'
 import { useAppSelector } from '../../../../app/hooks'
 import { Icon } from '../../../../components/Icon/Icon'
-import { SummaryCards } from '../../../../components/SummaryCards/SummaryCards'
-import { PageHeading } from '../../../../components/PageHeading/PageHeading'
-import { Panel } from '../../../../components/Panel/Panel'
-import { QueryState } from '../components/QueryState'
+import { OverviewOperations } from '../components/OverviewOperations'
+import { OverviewSales } from '../components/OverviewSales'
 import { useManagerOverview } from '../hooks/useManagerOverview'
 
+const shortcuts = [
+  { path: 'orders', label: 'Đơn hàng', icon: 'receipt' },
+  { path: 'table-monitoring', label: 'Theo dõi bàn', icon: 'table' },
+  { path: 'kitchen-monitoring', label: 'Theo dõi bếp', icon: 'service' },
+  { path: 'payments', label: 'Thanh toán', icon: 'coin' },
+]
+
+const sections = [
+  { title: 'Thực đơn và giá bán', icon: 'utensils', links: [
+    { path: 'menu/items', label: 'Món ăn' },
+    { path: 'menu/categories', label: 'Danh mục' },
+    { path: 'menu/prices', label: 'Giá bán' },
+  ] },
+  { title: 'Nguyên liệu và giá vốn', icon: 'clipboard', links: [
+    { path: 'ingredients', label: 'Nguyên liệu' },
+    { path: 'recipes', label: 'Công thức và định mức' },
+    { path: 'food-cost', label: 'Giá vốn món ăn' },
+  ] },
+  { title: 'Theo dõi kho', icon: 'box', links: [
+    { path: 'stock', label: 'Tổng quan tồn kho' },
+    { path: 'stock-history', label: 'Biến động và lô hàng' },
+    { path: 'stock-variance', label: 'Tiêu hao và chênh lệch' },
+  ] },
+]
+
 export function ManagerOverview() {
-  const name = useAppSelector(
-    (s) => s.auth.session?.user.fullName || s.auth.session?.user.userName,
-  )
-  const stats = useManagerOverview()
+  const user = useAppSelector(state => state.auth.session?.user)
+  const stats = useManagerOverview(user?.userId, user?.restaurantId ?? undefined)
+  const indicators = [
+    { label: 'Danh mục', value: stats.data?.categories, icon: 'grid', path: 'menu/categories' },
+    { label: 'Món ăn', value: stats.data?.items, icon: 'utensils', path: 'menu/items' },
+    { label: 'Đang bán', value: stats.data?.selling, icon: 'check', path: 'menu/items' },
+    { label: 'Cấu hình giá', value: stats.data?.prices, icon: 'coin', path: 'menu/prices' },
+  ]
+
   return (
-    <>
-      <div className="mb-6 rounded-2xl bg-linear-to-r from-[#003b2e] to-emerald-800 p-6 text-white sm:p-8">
-        <p className="text-sm text-emerald-100">Không gian quản lý</p>
-        <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
-          Xin chào, {name || 'Quản lý'}
-        </h1>
-        <p className="mt-3 max-w-xl text-sm leading-6 text-emerald-100">
-          Quản lý thực đơn, cập nhật giá và theo dõi tình trạng bán món tại một
-          nơi.
-        </p>
-        <Link
-          to="/manager/menu/items"
-          className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-900"
-        >
-          Quản lý món ăn
-          <Icon name="arrow" size={16} />
+    <div className="space-y-5 sm:space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-[#123d31] p-5 text-white sm:p-8">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Tổng quan nhà hàng</h1>
+          <p className="mt-2 text-sm text-emerald-50">Xin chào, {user?.fullName || user?.userName || 'Quản lý'}</p>
+        </div>
+        <Link to="/manager/reports" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50">
+          <Icon name="chart" size={18} /> Báo cáo
         </Link>
-      </div>
-      <QueryState
-        pending={stats.isPending}
-        error={stats.error}
-        retry={() => void stats.refetch()}
-      >
-        <SummaryCards
-          items={[
-            {
-              label: 'Danh mục',
-              value: stats.data?.categories ?? '—',
-              icon: 'grid',
-              note: 'Danh mục thực đơn',
-            },
-            {
-              label: 'Món ăn',
-              value: stats.data?.items ?? '—',
-              icon: 'utensils',
-              note: 'Tất cả trạng thái',
-            },
-            {
-              label: 'Đang bán',
-              value: stats.data?.selling ?? '—',
-              icon: 'check',
-              note: 'Món đang mở bán',
-            },
-            {
-              label: 'Cấu hình giá',
-              value: stats.data?.prices ?? '—',
-              icon: 'coin',
-              note: 'Bao gồm giá đã lên lịch',
-            },
-          ]}
-        />
-      </QueryState>
-      <PageHeading
-        eyebrow="Quản lý"
-        title="Thực đơn và giá bán"
-        description="Sắp xếp danh mục, cập nhật món ăn và lên lịch giá phù hợp."
-      />
-      <div className="grid gap-4 md:grid-cols-3">
-        {[
-          {
-            path: 'categories',
-            label: 'Danh mục',
-            icon: 'grid',
-            description:
-              'Sắp xếp thực đơn theo danh mục, quản lý tên và trạng thái hoạt động.',
-          },
-          {
-            path: 'items',
-            label: 'Món ăn',
-            icon: 'utensils',
-            description:
-              'Quản lý ảnh, mô tả và danh mục. Cập nhật món đang bán, hết hàng hoặc ngừng bán.',
-          },
-          {
-            path: 'prices',
-            label: 'Giá bán',
-            icon: 'coin',
-            description:
-              'Thiết lập giá tiêu chuẩn, giá theo kênh hoặc khung giờ. Kiểm tra giá áp dụng trước khi bán.',
-          },
-        ].map((card) => (
-          <Panel key={card.path} className="p-6">
-            <span className="inline-flex rounded-xl bg-emerald-50 p-3 text-emerald-700">
-              <Icon name={card.icon} size={24} />
-            </span>
-            <h2 className="mt-4 text-lg font-semibold">{card.label}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">
-              {card.description}
-            </p>
-            <Link
-              className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-emerald-700"
-              to={`/manager/menu/${card.path}`}
-            >
-              Quản lý
-              <Icon name="arrow" size={16} />
+      </header>
+
+      <section aria-label="Tổng quan thực đơn" aria-busy={stats.isPending}>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {indicators.map(item => (
+            <Link to={`/manager/${item.path}`} key={item.label}
+              className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 hover:border-emerald-400 sm:p-4">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-800 sm:size-11">
+                <Icon name={item.icon} size={20} />
+              </span>
+              <div>
+                <p className="text-xs font-medium text-slate-600 sm:text-sm">{item.label}</p>
+                <p className="mt-0.5 text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{item.value ?? '—'}</p>
+              </div>
             </Link>
-          </Panel>
+          ))}
+        </div>
+        {stats.isError && (
+          <div className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+            <p role="alert">Chưa tải được số liệu thực đơn.</p>
+            <button type="button" className="font-semibold text-emerald-800 underline"
+              onClick={() => void stats.refetch()}>Thử lại</button>
+          </div>
+        )}
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)]">
+        <OverviewSales restaurantId={user?.restaurantId ?? ''} userId={user?.userId ?? ''} />
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+          <h2 className="mb-3 text-lg font-semibold text-slate-900">Vận hành</h2>
+          <ul className="divide-y divide-slate-100">
+            {shortcuts.map(link => (
+              <li key={link.path}>
+                <Link to={`/manager/${link.path}`} className="flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm font-medium text-slate-700 hover:bg-emerald-50">
+                  <span className="grid size-8 place-items-center rounded-lg bg-slate-100 text-emerald-800"><Icon name={link.icon} size={17} /></span>
+                  <span className="flex-1">{link.label}</span>
+                  <Icon name="chevron" size={15} className="text-slate-400" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      <OverviewOperations catalog={stats.data} pending={stats.isPending} failed={stats.isError}
+        onRetry={() => void stats.refetch()} />
+
+      <div className="grid gap-4 md:grid-cols-3">
+        {sections.map(section => (
+          <section key={section.title} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
+              <Icon name={section.icon} size={19} className="shrink-0 text-emerald-800" /> {section.title}
+            </h2>
+            <ul className="divide-y divide-slate-100">
+              {section.links.map(link => (
+                <li key={link.path}>
+                  <Link to={`/manager/${link.path}`} className="flex items-center justify-between gap-2 rounded-md py-2.5 text-sm text-slate-700 hover:text-emerald-800 hover:underline">
+                    {link.label}<Icon name="chevron" size={14} className="shrink-0 text-slate-400" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
       </div>
-      <div className="mt-8">
-        <PageHeading
-          eyebrow="Quản lý"
-          title="Nguyên liệu và giá vốn"
-          description="Quản lý nguyên liệu, đơn vị, xây dựng công thức và kiểm tra khả năng tính giá vốn."
-        />
-        <div className="grid gap-4 md:grid-cols-3">
-          {[
-            {
-              path: 'ingredients',
-              title: 'Nguyên liệu',
-              description:
-                'Quản lý nguyên liệu, đơn vị cơ sở và ngưỡng cảnh báo tồn kho.',
-            },
-            {
-              path: 'recipes',
-              title: 'Công thức và định mức',
-              description:
-                'Thiết lập định mức mỗi phần và lưu phiên bản hướng dẫn chế biến.',
-            },
-            {
-              path: 'food-cost',
-              title: 'Giá vốn món ăn',
-              description:
-                'Xem công thức đang hiệu lực và xác định thông tin chi phí nguyên liệu còn thiếu.',
-            },
-          ].map((card) => (
-            <Panel key={card.path} className="p-6">
-              <h2 className="text-lg font-semibold">{card.title}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                {card.description}
-              </p>
-              <Link
-                to={`/manager/${card.path}`}
-                className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-emerald-700"
-              >
-                Quản lý
-                <Icon name="arrow" size={16} />
-              </Link>
-            </Panel>
-          ))}
-        </div>
-      </div>
-      <div className="mt-8">
-        <PageHeading
-          eyebrow="Quản lý"
-          title="Theo dõi kho"
-          description="Theo dõi tồn kho, xem lô nhập và kiểm tra lượng xuất nguyên liệu ghi nhận."
-        />
-        <div className="grid gap-4 md:grid-cols-3">
-          {[
-            {
-              path: 'stock',
-              title: 'Tổng quan tồn kho',
-              description:
-                'Theo dõi số dư ghi nhận và cảnh báo tồn kho thấp của nguyên liệu.',
-            },
-            {
-              path: 'stock-history',
-              title: 'Biến động và lô hàng',
-              description: 'Xem biến động kho, số lượng nhập và hạn sử dụng.',
-            },
-            {
-              path: 'stock-variance',
-              title: 'Tiêu hao và chênh lệch',
-              description:
-                'Xem lượng xuất ghi nhận và xác định dữ liệu còn thiếu để đối chiếu tiêu hao.',
-            },
-          ].map((card) => (
-            <Panel key={card.path} className="p-6">
-              <h2 className="text-lg font-semibold">{card.title}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                {card.description}
-              </p>
-              <Link
-                to={`/manager/${card.path}`}
-                className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-emerald-700"
-              >
-                Xem
-                <Icon name="arrow" size={16} />
-              </Link>
-            </Panel>
-          ))}
-        </div>
-      </div>
-    </>
+    </div>
   )
 }

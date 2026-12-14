@@ -6,9 +6,9 @@ import {
   priceSchema,
 } from '../schemas/catalogSchema'
 
-export function useManagerOverview() {
+export function useManagerOverview(userId?: string, restaurantId?: string) {
   return useQuery({
-    queryKey: ['manager-catalog', 'overview'],
+    queryKey: ['manager-catalog', 'overview', userId, restaurantId],
     queryFn: async ({ signal }) => {
       const [categories, items, selling, prices] = await Promise.all([
         getPage(
