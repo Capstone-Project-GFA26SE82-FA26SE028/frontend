@@ -38,6 +38,7 @@ export function useTableSession() {
     },
     onSuccess: ({ table, access }) => {
       client.removeQueries({ queryKey: ['customer-cart'] })
+      void client.invalidateQueries({ queryKey: ['menu-recommendations', 'table-sessions', table.tableSessionId] })
       rememberTable(table)
       dispatch(enterSession(table))
       client.setQueryData(

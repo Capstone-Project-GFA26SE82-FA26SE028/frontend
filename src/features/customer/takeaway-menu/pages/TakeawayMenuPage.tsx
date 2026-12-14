@@ -8,6 +8,8 @@ import { useTakeawayMenu } from '../hooks/useTakeawayMenu'
 import { TakeawayMenuBanner } from '../components/TakeawayMenuBanner'
 import { TakeawayMenuFilters } from '../components/TakeawayMenuFilters'
 import { TakeawayDishList } from '../components/TakeawayDishList'
+import { MenuRecommendations } from '../../recommendations/components/MenuRecommendations'
+import { CustomerChat } from '../../chat/components/CustomerChat'
 import { TakeawayDishDetail } from '../components/TakeawayDishDetail'
 import { useTakeawayCart } from '../../takeaway-cart/hooks/useTakeawayCart'
 import { useRestaurantMenuRealtime } from '../../../notifications/utils/menuRealtimeSubscription'
@@ -44,7 +46,7 @@ function TakeawayMenu({ restaurantId }: { restaurantId: string }) {
   return (
     <div lang="vi" className="min-h-dvh bg-[#faf9f6] text-[#173e32]">
       <HomeHeader />
-      <main className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-8">
+      <main className="mx-auto w-full max-w-[1440px] px-5 pt-6 pb-28 sm:px-8 lg:px-12">
         <Link
           to="/restaurants"
           className="mb-5 inline-flex min-h-10 items-center gap-2 text-sm font-medium text-brand"
@@ -73,6 +75,7 @@ function TakeawayMenu({ restaurantId }: { restaurantId: string }) {
               name={m.restaurant.data.restaurantName}
               address={m.restaurant.data.address}
             />
+            <MenuRecommendations restaurantId={restaurantId} onSelectDish={m.setSelectedId} />
             <TakeawayMenuFilters
               search={m.search}
               category={m.category}
@@ -118,6 +121,7 @@ function TakeawayMenu({ restaurantId }: { restaurantId: string }) {
           </Link>
         </div>
       )}
+      {m.restaurant.isSuccess && <CustomerChat restaurantId={restaurantId} onSelectDish={m.setSelectedId} />}
       {m.selected && (
         <TakeawayDishDetail
           key={m.selected.itemId}

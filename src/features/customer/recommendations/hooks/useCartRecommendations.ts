@@ -13,8 +13,11 @@ export function useCartRecommendations(
   cartId: string,
   version: string,
   disabled: boolean,
-  autoRequested: { current: boolean },
+  autoRequested?: { current: boolean },
+  takeaway = false,
 ) {
+  const localRequested = useRef(false)
+  const requested = autoRequested ?? localRequested
   const [result, setResult] = useState<CartRecommendations | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -35,6 +38,7 @@ export function useCartRecommendations(
         sessionId,
         cartId,
         controller.signal,
+        takeaway,
       )
       if (controller.signal.aborted) return
       if (value.cartVersion !== version) {
@@ -48,24 +52,24 @@ export function useCartRecommendations(
       setNeedsReload(
         axios.isAxiosError(cause) && cause.response?.status === 409,
       )
-      setError(recommendationError(cause))
+      setError(recommendationError(cause, takeaway))
     } finally {
       if (!controller.signal.aborted) {
         request.current = null
         setPending(false)
       }
     }
-  }, [sessionId, cartId, version])
+  }, [sessionId, cartId, version, takeaway])
 
   useEffect(() => {
-    if (disabled || autoRequested.current) return
+    if (disabled || requested.current) return
     // Defer until mount settles so StrictMode does not send a duplicate request.
     const timer = window.setTimeout(() => {
-      if (autoRequested.current) return
-      autoRequested.current = true
+      if (requested.current) return
+      requested.current = true
       void load()
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [disabled, autoRequested, load])
+  }, [disabled, requested, load])
   return { result, pending, error, needsReload, load }
 }
