@@ -6,10 +6,13 @@ import { useChat } from '../hooks/useChat'
 import { DishOptionModal } from '../../menu/components/DishOptionModal'
 import { toast } from 'react-toastify'
 
-export function CustomerChat({ sessionId }: { sessionId: string }) {
+export function CustomerChat({ sessionId, restaurantId, onSelectDish }: (
+  | { sessionId: string; restaurantId?: never; onSelectDish?: never }
+  | { restaurantId: string; sessionId?: never; onSelectDish: (id: string) => void }
+)) {
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
-  const chat = useChat(sessionId)
+  const chat = useChat(restaurantId ?? sessionId ?? '', !!restaurantId)
   const bottom = useRef<HTMLDivElement>(null)
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'nearest' })
@@ -23,7 +26,7 @@ export function CustomerChat({ sessionId }: { sessionId: string }) {
         aria-haspopup="dialog"
         aria-label="Trợ lý DineLink"
         title="Trợ lý DineLink"
-        className="fixed bottom-24 right-4 z-30 flex size-12 items-center justify-center rounded-2xl border border-white/20 bg-brand-dark text-white shadow-lg transition-colors hover:bg-brand focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700 md:bottom-6"
+        className={`fixed bottom-24 right-4 z-30 flex size-12 items-center justify-center rounded-2xl border border-white/20 bg-brand-dark text-white shadow-lg transition-colors hover:bg-brand focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700 ${restaurantId ? '' : 'md:bottom-6'}`}
       >
         <Icon name="message" size={22} />
       </button>
@@ -78,7 +81,8 @@ export function CustomerChat({ sessionId }: { sessionId: string }) {
                           key={item.itemId}
                           onClick={() => {
                             setOpen(false)
-                            setSelected(item.itemId)
+                            if (onSelectDish) onSelectDish(item.itemId)
+                            else setSelected(item.itemId)
                           }}
                           className="flex w-full items-center gap-3 rounded-xl border border-stone-200 bg-white p-3 text-left hover:border-emerald-400"
                         >
@@ -164,7 +168,7 @@ export function CustomerChat({ sessionId }: { sessionId: string }) {
           </div>
         </Modal>
       )}
-      {selected && (
+      {selected && sessionId && (
         <DishOptionModal
           key={sessionId + selected}
           sessionId={sessionId}

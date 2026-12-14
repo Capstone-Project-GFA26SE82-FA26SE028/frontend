@@ -8,25 +8,30 @@ import { useCartRecommendations } from '../hooks/useCartRecommendations'
 
 export function CartRecommendations({
   sessionId,
+  restaurantId,
+  onSelectDish,
   cartId,
   version,
   disabled,
   onReload,
   autoRequested,
 }: {
-  sessionId: string
+  sessionId?: string
+  restaurantId?: string
+  onSelectDish?: (id: string) => void
   cartId: string
   version: string
   disabled: boolean
   onReload: () => Promise<unknown>
-  autoRequested: { current: boolean }
+  autoRequested?: { current: boolean }
 }) {
   const m = useCartRecommendations(
-    sessionId,
+    restaurantId ?? sessionId ?? '',
     cartId,
     version,
     disabled,
     autoRequested,
+    !!restaurantId,
   )
   const [selected, setSelected] = useState<string | null>(null)
   return (
@@ -80,35 +85,38 @@ export function CartRecommendations({
       {m.result && (
         <>
           {m.result.items.length ? (
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div className="mt-3 grid auto-rows-fr gap-2 sm:gap-3 sm:grid-cols-3">
               {m.result.items.map(({ item, reason }) => (
                 <button
                   key={item.itemId}
                   type="button"
                   aria-label={`Chọn món ${item.itemName}`}
                   disabled={disabled || !item.canOrder || item.price === null}
-                  onClick={() => setSelected(item.itemId)}
+                  onClick={() => {
+                    if (onSelectDish) onSelectDish(item.itemId)
+                    else setSelected(item.itemId)
+                  }}
                   className="flex min-w-0 overflow-hidden rounded-2xl border border-stone-200/70 bg-white text-left transition-colors hover:border-emerald-400 disabled:opacity-50 sm:flex-col"
                 >
                   <DishImage
                     src={item.imageUrl}
                     name={item.itemName}
-                    className="h-24 w-24 shrink-0 sm:aspect-[4/3] sm:h-auto sm:w-full"
+                    className="relative min-h-20 w-20 shrink-0 self-stretch [&>img]:absolute [&>img]:inset-0 sm:aspect-[4/3] sm:min-h-0 sm:w-full"
                   />
-                  <span className="flex min-w-0 flex-1 flex-col p-3">
-                    <span className="text-sm font-semibold leading-5 text-ink">
+                  <span className="flex min-w-0 flex-1 flex-col p-2.5 sm:p-3">
+                    <span className="line-clamp-1 text-sm sm:line-clamp-2 sm:min-h-10 font-semibold leading-5 text-ink">
                       {item.itemName}
                     </span>
-                    <span className="mt-1 text-[11px] leading-4 text-muted">
+                    <span className="mt-0.5 line-clamp-2 min-h-8 text-[11px] leading-4 text-muted">
                       {reason}
                     </span>
-                    <span className="mt-3 flex items-center justify-between gap-2">
+                    <span className="mt-auto flex items-center justify-between gap-2 pt-1 sm:pt-3">
                       <span className="text-sm font-semibold text-brand">
                         {item.price === null
                           ? 'Chưa có giá'
                           : formatCurrency(item.price)}
                       </span>
-                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-mint text-brand">
+                      <span className="flex size-6 shrink-0 sm:size-7 items-center justify-center rounded-full bg-mint text-brand">
                         <Icon name="plus" size={15} />
                       </span>
                     </span>
@@ -133,7 +141,7 @@ export function CartRecommendations({
           )}
         </>
       )}
-      {selected && (
+      {selected && sessionId && (
         <DishOptionModal
           itemId={selected}
           sessionId={sessionId}

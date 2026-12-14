@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { chatError, sendChat } from '../api/chatApi'
 import type { ChatMessage, ChatTurn } from '../types/types'
 
-export function useChat(sessionId: string) {
+export function useChat(sessionId: string, takeaway = false) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState(false)
@@ -27,6 +27,7 @@ export function useChat(sessionId: string) {
         message,
         history.current,
         controller.signal,
+        takeaway,
       )
       if (controller.signal.aborted) return
       history.current = [
@@ -45,7 +46,7 @@ export function useChat(sessionId: string) {
       ])
     } catch (cause) {
       if (controller.signal.aborted) return
-      setError(chatError(cause))
+      setError(chatError(cause, takeaway))
       setDraft(message)
     } finally {
       if (!controller.signal.aborted) {

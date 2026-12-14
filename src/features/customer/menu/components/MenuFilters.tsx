@@ -5,6 +5,8 @@ export function MenuFilters({
   search,
   category,
   sort,
+  resultCount,
+  updating,
   categories,
   onSearchChange,
   onCategoryChange,
@@ -13,6 +15,8 @@ export function MenuFilters({
   search: string
   category: string
   sort: string
+  resultCount?: number
+  updating: boolean
   categories: MenuCategory[]
   onSearchChange: (v: string) => void
   onCategoryChange: (v: string) => void
@@ -35,14 +39,17 @@ export function MenuFilters({
           onChange={onCategoryChange}
         />
       </div>
-      <div className="my-5 flex justify-end">
+      <div className="my-3 flex flex-wrap items-center justify-between gap-2">
+        <p role="status" className="text-sm text-muted">
+          {resultCount !== undefined && <>{resultCount} món{updating ? ' · Đang cập nhật…' : ''}</>}
+        </p>
         <label className="flex items-center gap-2 text-xs text-muted">
           Sắp xếp
           <select
             aria-label="Sắp xếp thực đơn"
             value={sort}
             onChange={(e) => onSortChange(e.target.value)}
-            className="min-h-11 rounded-lg bg-transparent font-semibold text-ink"
+            className="min-h-11 rounded-lg border border-stone-200 bg-white px-2 font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
           >
             <option value="default">Mặc định</option>
             <option value="asc">Giá: thấp đến cao</option>
