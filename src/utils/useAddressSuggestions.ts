@@ -2,9 +2,14 @@ import { useEffect, useState } from 'react'
 import {
   searchVietnamAddressSuggestions,
   type AddressSuggestion,
+  type CoordinateBias,
 } from './geocoding'
 
-export function useAddressSuggestions(query: string, enabled: boolean) {
+export function useAddressSuggestions(
+  query: string,
+  enabled: boolean,
+  bias?: CoordinateBias | null,
+) {
   const [result, setResult] = useState<{
     forQuery: string
     items: AddressSuggestion[]
@@ -12,7 +17,9 @@ export function useAddressSuggestions(query: string, enabled: boolean) {
   const [loadingQuery, setLoadingQuery] = useState('')
 
   const trimmed = query.trim()
-  const active = enabled && trimmed.length >= 4
+  const active = enabled && trimmed.length >= 3
+  const biasLat = bias?.latitude
+  const biasLng = bias?.longitude
 
   useEffect(() => {
     if (!active) return
@@ -20,7 +27,11 @@ export function useAddressSuggestions(query: string, enabled: boolean) {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setLoadingQuery(trimmed)
-      void searchVietnamAddressSuggestions(trimmed, controller.signal)
+      const nextBias =
+        biasLat != null && biasLng != null
+          ? { latitude: biasLat, longitude: biasLng }
+          : undefined
+      void searchVietnamAddressSuggestions(trimmed, controller.signal, nextBias)
         .then((items) => {
           if (!controller.signal.aborted) {
             setResult({ forQuery: trimmed, items })
@@ -42,7 +53,7 @@ export function useAddressSuggestions(query: string, enabled: boolean) {
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [active, trimmed])
+  }, [active, trimmed, biasLat, biasLng])
 
   return {
     suggestions: active && result.forQuery === trimmed ? result.items : [],

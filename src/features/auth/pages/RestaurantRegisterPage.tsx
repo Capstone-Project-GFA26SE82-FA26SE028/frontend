@@ -6,9 +6,11 @@ import { z } from 'zod'
 import { useAppSelector } from '../../../app/hooks'
 import { BrandLogo } from '../../../components/BrandLogo/BrandLogo'
 import { BrandBackground } from '../../../components/BrandBackground/BrandBackground'
+import { LocationMapPicker } from '../../../components/LocationMapPicker/LocationMapPicker'
 import {
   geocodeVietnamAddress,
   getCurrentBrowserCoordinates,
+  resolveAddressSuggestion,
   reverseGeocodeCoordinates,
   type AddressSuggestion,
 } from '../../../utils/geocoding'
@@ -117,10 +119,13 @@ export function RestaurantRegisterPage() {
       }
       setValue('latitude', found.latitude, { shouldValidate: true })
       setValue('longitude', found.longitude, { shouldValidate: true })
+      if (found.isApproximate) {
+        setGeoMessage('Đã định vị gần đúng theo tên đường. Hãy kéo ghim trên bản đồ tới đúng vị trí nhà hàng.')
+      }
     } catch {
       if (token !== latestLookup.current) return
       setShowManualCoords(true)
-      setGeoMessage('Không thể tra cứu tọa độ tự động. Bạn có thể chỉnh tọa độ tay hoặc bỏ trống.')
+      setGeoMessage('Không thể tra cứu tọa độ tự động. Vui lòng chấm trên bản đồ hoặc chỉnh tọa độ tay.')
     } finally {
       if (token === latestLookup.current) {
         setGeoPending(false)
@@ -128,14 +133,54 @@ export function RestaurantRegisterPage() {
     }
   }
 
-  function applySuggestion(item: AddressSuggestion) {
-    latestLookup.current++
+  async function applySuggestion(item: AddressSuggestion) {
+    const token = ++latestLookup.current
     clearSuggestions()
     setAddressFocused(false)
     setGeoMessage('')
     setValue('address', item.displayName, { shouldValidate: true })
-    setValue('latitude', item.latitude, { shouldValidate: true })
-    setValue('longitude', item.longitude, { shouldValidate: true })
+    setGeoPending(true)
+    try {
+      const resolved = await resolveAddressSuggestion(item)
+      if (token !== latestLookup.current) return
+      if (!resolved) {
+        setShowManualCoords(true)
+        setGeoMessage('Chưa lấy được tọa độ cho gợi ý này. Hãy chấm trên bản đồ hoặc chỉnh tọa độ tay.')
+        return
+      }
+      setValue('address', resolved.displayName || item.displayName, { shouldValidate: true })
+      setValue('latitude', resolved.latitude, { shouldValidate: true })
+      setValue('longitude', resolved.longitude, { shouldValidate: true })
+      if (resolved.isApproximate) {
+        setGeoMessage('Đã định vị gần đúng theo tên đường. Hãy kéo ghim trên bản đồ tới đúng vị trí nhà hàng.')
+      }
+    } catch {
+      if (token !== latestLookup.current) return
+      setShowManualCoords(true)
+      setGeoMessage('Không thể tra cứu tọa độ cho gợi ý này. Hãy chấm trực tiếp trên bản đồ.')
+    } finally {
+      if (token === latestLookup.current) {
+        setGeoPending(false)
+      }
+    }
+  }
+
+  async function pickMapCoordinates(coords: { latitude: string; longitude: string }) {
+    const token = ++latestLookup.current
+    clearSuggestions()
+    setAddressFocused(false)
+    setGeoMessage('')
+    setValue('latitude', coords.latitude, { shouldValidate: true })
+    setValue('longitude', coords.longitude, { shouldValidate: true })
+    if (!(addressValue ?? '').trim()) {
+      const resolved = await reverseGeocodeCoordinates(
+        Number(coords.latitude),
+        Number(coords.longitude),
+      ).catch(() => null)
+      if (token === latestLookup.current && resolved) {
+        setValue('address', resolved, { shouldValidate: true })
+      }
+    }
   }
 
   async function fillCurrentLocation() {
@@ -422,13 +467,13 @@ export function RestaurantRegisterPage() {
                             {searching && (
                               <p className="px-3 py-2 text-xs text-muted">Đang tìm địa chỉ gợi ý…</p>
                             )}
-                            {suggestions.map((item) => (
+                            {suggestions.map((item, idx) => (
                               <button
-                                key={`${item.latitude},${item.longitude},${item.displayName}`}
+                                key={`${item.placeId ?? ''}:${item.latitude ?? ''},${item.longitude ?? ''}:${idx}`}
                                 type="button"
                                 onMouseDown={(event) => {
                                   event.preventDefault()
-                                  applySuggestion(item)
+                                  void applySuggestion(item)
                                 }}
                                 className="block w-full px-3 py-2 text-left text-xs text-stone-800 hover:bg-emerald-50"
                               >
@@ -480,6 +525,14 @@ export function RestaurantRegisterPage() {
                           {geoMessage && <p className="mt-1 text-amber-800">{geoMessage}</p>}
                         </div>
                       )}
+                      <div className="sm:col-span-2">
+                        <LocationMapPicker
+                          latitude={hasValidCoords ? parsedLat : null}
+                          longitude={hasValidCoords ? parsedLng : null}
+                          disabled={isSubmitting}
+                          onPick={(coords) => void pickMapCoordinates(coords)}
+                        />
+                      </div>
                       {field(
                         'taxCode',
                         'Mã số thuế (không bắt buộc)',
