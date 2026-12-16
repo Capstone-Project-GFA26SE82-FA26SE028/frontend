@@ -1,3 +1,4 @@
+import { PaidBillTable } from './PaidBillTable'
 import { useState } from 'react'
 import type { BillingEntry } from '../types/types'
 import type { useTableBillingList } from '../hooks/useTableBillingList'
@@ -232,7 +233,11 @@ export function BillingTableList({
               : 'Chưa có hóa đơn trong danh sách này.'}
           </p>
         )}
-        {[...groups].map(([name, entries]) => (
+        {tab === 'paid' ? (
+          !!data?.items.length && (
+            <PaidBillTable entries={data.items} selected={selected} onSelect={setSelectedKey} />
+          )
+        ) : [...groups].map(([name, entries]) => (
           <div key={name}>
             <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-slate-700">
               <Icon name="pin" size={16} />
@@ -246,7 +251,7 @@ export function BillingTableList({
                     type="button"
                     aria-pressed={selected === entry}
                     onClick={() => setSelectedKey(entryKey(entry))}
-                    className={`flex min-h-20 w-full min-w-0 items-center justify-center rounded-2xl border px-4 py-3 text-center transition-colors hover:border-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 aria-pressed:border-emerald-600 aria-pressed:ring-1 aria-pressed:ring-emerald-600 ${tab === 'paid' ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'}`}
+                    className={`flex min-h-20 w-full min-w-0 items-center justify-center rounded-2xl border px-4 py-3 text-center transition-colors hover:border-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 aria-pressed:border-emerald-600 aria-pressed:ring-1 aria-pressed:ring-emerald-600 border-amber-200 bg-amber-50`}
                   >
                     <span className="block break-words text-xl font-bold leading-tight text-slate-900">
                       {tableName(entry)}
