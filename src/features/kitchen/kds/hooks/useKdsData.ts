@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAppSelector } from '../../../../app/hooks'
 import { kdsApi, kdsError, kdsReadPolicy, kdsPollInterval } from '../api/kdsApi'
 import type { KdsContextValue } from '../context/KdsContext'
-import type { KdsCommand, KdsState } from '../types'
+import type { KdsCommand, KdsState, KitchenTask } from '../types'
 import { mapKdsState } from '../utils/mapKdsState'
 
 export function useKdsData(): KdsContextValue {
@@ -84,7 +84,16 @@ export function useKdsData(): KdsContextValue {
         const task = stationTasks.find((t) => t.kitchenTaskId === command.id)
         if (!task || !task.version)
           throw new Error('Tải lại món này trước khi cập nhật.')
-        await kdsApi.update(task, 'status', command.status)
+        const updated = await kdsApi.update(task, 'status', command.status)
+        if (updated) {
+          client.setQueryData<KitchenTask[]>([...key, 'tasks'], (prev) =>
+            prev?.map((item) =>
+              item.kitchenTaskId === updated.kitchenTaskId
+                ? { ...item, ...updated, tableCode: updated.tableCode ?? item.tableCode }
+                : item,
+            ),
+          )
+        }
       } else if (command.type === 'priority') {
         const task = stationTasks.find((t) => t.kitchenTaskId === command.id)
         if (!task?.version) throw new Error('Tải lại món trước khi cập nhật.')

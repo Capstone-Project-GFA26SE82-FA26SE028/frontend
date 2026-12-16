@@ -105,7 +105,7 @@ export function useKitchenRealtime() {
       void queryClient.invalidateQueries({ queryKey: ['manager-payments'] })
     }
 
-    connection.on('MenuUpdated', (payload: { restaurantId?: string }) => {
+    connection.on('MenuUpdated', (payload: { restaurantId?: string; action?: string | null }) => {
       if (
         disposed ||
         !payload ||
@@ -118,6 +118,9 @@ export function useKitchenRealtime() {
       }
       if (roleId === 'manager') {
         invalidateManagerMenu()
+        if (payload.action === 'recipe_updated' || payload.action === 'option_recipe_updated') {
+          invalidateManagerInventory()
+        }
       }
     })
 
@@ -172,6 +175,24 @@ export function useKitchenRealtime() {
               toastId: 'kitchen-assignment-updated',
             })
           }
+        }
+      })
+    }
+
+    if (roleId === 'kitchen' || roleId === 'manager') {
+      connection.on('InventoryUpdated', (payload: RestaurantStaffRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
+        ) {
+          return
+        }
+        if (roleId === 'kitchen') {
+          void queryClient.invalidateQueries({ queryKey: ['kitchen-live', 'ingredients'] })
+        }
+        if (roleId === 'manager') {
+          invalidateManagerInventory()
         }
       })
     }
@@ -243,17 +264,6 @@ export function useKitchenRealtime() {
           void queryClient.invalidateQueries({ queryKey: ['restaurant'] })
           void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
         }
-      })
-
-      connection.on('InventoryUpdated', (payload: RestaurantStaffRealtimeEvent) => {
-        if (
-          disposed ||
-          !payload ||
-          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
-        ) {
-          return
-        }
-        invalidateManagerInventory()
       })
     }
 

@@ -54,7 +54,7 @@ function NotificationDialog({ dark, role }: { dark: boolean; role?: string }) {
           : `${count} thông báo chưa đọc`}
       </span>
       {open && (
-        <Modal title="Thông báo" onClose={() => setOpen(false)}>
+        <Modal title="Thông báo" className="focus-visible:outline-none" onClose={() => setOpen(false)}>
           {model.unread.isError && (
             <div role="alert" className="px-5 pt-4 text-sm text-rose-700">
               {notificationError(model.unread.error)}
@@ -67,7 +67,7 @@ function NotificationDialog({ dark, role }: { dark: boolean; role?: string }) {
               </button>
             </div>
           )}
-          <NotificationsPanel model={model} role={role} />
+          <NotificationsPanel model={model} role={role} onClose={() => setOpen(false)} />
         </Modal>
       )}
     </>

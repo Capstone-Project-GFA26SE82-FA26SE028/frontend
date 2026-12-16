@@ -7,6 +7,7 @@ import ts from 'typescript'
 import axios from 'axios'
 import { mapKdsState } from '../src/features/kitchen/kds/utils/mapKdsState.ts'
 import { groupKdsOrders } from '../src/features/kitchen/kds/utils/orders.ts'
+import { formatOrderCode, getTicketTimeUrgency } from '../src/features/kitchen/kds/utils/format.ts'
 
 // Run the actual transport against a deterministic HTTP adapter, without a server or credentials.
 let getHandler
@@ -296,4 +297,45 @@ test('dish mapping preserves image URLs and provides a neutral fallback', () => 
     mapKdsState(input).dishes[0].image,
     '/images/menu-placeholder.svg',
   )
+})
+
+test('preserves tableCode and displays table label instead of order number when available', () => {
+  const state = mapKdsState({
+    ...input,
+    tasks: [{ ...task, tableCode: 'G1', channel: 'DineIn' }],
+  })
+  assert.equal(state.tickets[0].tableCode, 'G1')
+  assert.equal(state.tickets[0].channel, 'DineIn')
+  assert.equal(
+    formatOrderCode(state.tickets[0].order, state.tickets[0].tableCode, state.tickets[0].channel),
+    'Bàn G1',
+  )
+  assert.equal(
+    formatOrderCode('ORD-1234567890ABCDEF', null, 'Takeaway'),
+    'Mang đi · #ABCDEF',
+  )
+})
+
+test('cooking urgency shows live mm:ss countdown and overdue time', () => {
+  const started = Date.parse('2026-12-17T01:00:00Z')
+  const normal = getTicketTimeUrgency(
+    { status: 'Cooking', created: started, started, estimatedMinutes: 15 },
+    started + 65_000,
+  )
+  assert.equal(normal.status, 'normal')
+  assert.equal(normal.label, 'Còn 13:55')
+
+  const warning = getTicketTimeUrgency(
+    { status: 'Cooking', created: started, started, estimatedMinutes: 15 },
+    started + 13 * 60_000 + 15_000,
+  )
+  assert.equal(warning.status, 'warning')
+  assert.equal(warning.label, 'Sắp hết · 01:45')
+
+  const late = getTicketTimeUrgency(
+    { status: 'Cooking', created: started, started, estimatedMinutes: 15 },
+    started + 16 * 60_000 + 5_000,
+  )
+  assert.equal(late.status, 'late')
+  assert.equal(late.label, 'Quá giờ +01:05')
 })

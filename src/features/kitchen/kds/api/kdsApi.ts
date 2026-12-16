@@ -38,8 +38,26 @@ export function kdsPollInterval(milliseconds: number) {
     kdsAccessDenied(query.state.error) ? false : milliseconds
 }
 
+let serverClockOffsetMs = 0
+
+export function getServerNow() {
+  return Date.now() + serverClockOffsetMs
+}
+
+function syncServerClock(headers?: unknown) {
+  if (!headers || typeof headers !== 'object') return
+  const rawDate = (headers as Record<string, unknown>).date
+  if (typeof rawDate !== 'string') return
+  const serverMs = Date.parse(rawDate)
+  if (Number.isFinite(serverMs)) {
+    serverClockOffsetMs = serverMs - Date.now()
+  }
+}
+
 async function get<T>(path: string, params?: object, signal?: AbortSignal) {
-  const { data } = await axiosClient.get<Envelope<T>>(path, { params, signal })
+  const response = await axiosClient.get<Envelope<T>>(path, { params, signal })
+  syncServerClock(response.headers)
+  const { data } = response
   if (!data.isSuccess)
     throw new Error(data.message || 'Không thể tải dữ liệu bếp.')
   return data.result
@@ -134,10 +152,12 @@ export const kdsApi = {
     action: 'status' | 'priority',
     value: string | number,
   ) {
-    const { data } = await axiosClient.patch<Envelope<KitchenTask>>(
+    const response = await axiosClient.patch<Envelope<KitchenTask>>(
       `/kitchen-tasks/${task.kitchenTaskId}/${action}`,
       { [action]: value, version: task.version },
     )
+    syncServerClock(response.headers)
+    const { data } = response
     if (!data.isSuccess)
       throw new Error(data.message || 'Không thể cập nhật món này.')
     return data.result

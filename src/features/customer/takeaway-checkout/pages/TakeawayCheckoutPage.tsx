@@ -1,17 +1,22 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { useAppSelector } from '../../../../app/hooks'
 import { Icon } from '../../../../components/Icon/Icon'
 import { HomeHeader } from '../../../../components/HomeHeader/HomeHeader'
+import { LocationMapPicker } from '../../../../components/LocationMapPicker/LocationMapPicker'
 import { NotFoundPage } from '../../../../pages/NotFoundPage'
 import { formatCurrency } from '../../../../utils/currency'
 import {
   geocodeVietnamAddress,
   getCurrentBrowserCoordinates,
+  resolveAddressSuggestion,
   reverseGeocodeCoordinates,
   type AddressSuggestion,
+  type CoordinateBias,
 } from '../../../../utils/geocoding'
 import { useAddressSuggestions } from '../../../../utils/useAddressSuggestions'
+import { getAllOnlineRestaurants } from '../../restaurants/api/restaurantApi'
 import { takeawayOrderError } from '../api/takeawayOrderApi'
 import { saveTakeawayPaymentReturn } from '../utils/takeawayPaymentReturn'
 import { useDeliveryQuote, useTakeawayCheckout, useTakeawayOrder } from '../hooks/useTakeawayCheckout'
@@ -73,14 +78,33 @@ function PickupForm({ restaurantId, userId, onCreated }: {
   const [geoPending, setGeoPending] = useState(false)
   const [addressFocused, setAddressFocused] = useState(false)
   const [showManualCoords, setShowManualCoords] = useState(false)
+  const [approximateCoords, setApproximateCoords] = useState(false)
   const [validationError, setValidationError] = useState('')
   const latestLookup = useRef(0)
   const { cart, quote, canOrder, pending, error, retrying, submitOrder } =
     useTakeawayCheckout(restaurantId, userId, onCreated)
   const deliveryQuoteMutation = useDeliveryQuote(restaurantId)
+  const restaurant = useQuery({
+    queryKey: ['online-restaurant', restaurantId],
+    queryFn: async ({ signal }) => {
+      const list = await getAllOnlineRestaurants(signal)
+      return list.items.find(
+        (item) => item.restaurantId.toLowerCase() === restaurantId,
+      ) ?? null
+    },
+    enabled: fulfillmentType === 'Delivery',
+    retry: false,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  })
+  const restaurantBias: CoordinateBias | null =
+    restaurant.data?.latitude != null && restaurant.data?.longitude != null
+      ? { latitude: restaurant.data.latitude, longitude: restaurant.data.longitude }
+      : null
   const { suggestions, searching, clearSuggestions } = useAddressSuggestions(
     deliveryAddress,
     fulfillmentType === 'Delivery' && addressFocused,
+    restaurantBias,
   )
 
   const parsedLat = Number(deliveryLat)
@@ -127,15 +151,36 @@ function PickupForm({ restaurantId, userId, onCreated }: {
   }
 
   async function selectSuggestion(item: AddressSuggestion) {
-    latestLookup.current++
+    const token = ++latestLookup.current
     clearSuggestions()
     setAddressFocused(false)
     setShowManualCoords(false)
+    setValidationError('')
     setDeliveryAddress(item.displayName)
-    setDeliveryLat(item.latitude)
-    setDeliveryLng(item.longitude)
     clearDeliveryQuote()
-    await requestDeliveryQuote(item.displayName, item.latitude, item.longitude)
+    setGeoPending(true)
+    try {
+      const resolved = await resolveAddressSuggestion(item, undefined, restaurantBias)
+      if (token !== latestLookup.current) return
+      if (!resolved) {
+        setShowManualCoords(true)
+        setValidationError('Không lấy được tọa độ cho gợi ý này. Hãy chọn trên bản đồ hoặc nhập tọa độ tay.')
+        return
+      }
+      setDeliveryAddress(resolved.displayName || item.displayName)
+      setDeliveryLat(resolved.latitude)
+      setDeliveryLng(resolved.longitude)
+      setApproximateCoords(!!resolved.isApproximate)
+      await requestDeliveryQuote(resolved.displayName || item.displayName, resolved.latitude, resolved.longitude)
+    } catch {
+      if (token !== latestLookup.current) return
+      setShowManualCoords(true)
+      setValidationError('Không thể tra cứu tọa độ tự động. Hãy chọn điểm trên bản đồ.')
+    } finally {
+      if (token === latestLookup.current) {
+        setGeoPending(false)
+      }
+    }
   }
 
   async function lookupCoordinatesFromAddress(autoQuote = true) {
@@ -147,15 +192,16 @@ function PickupForm({ restaurantId, userId, onCreated }: {
     setValidationError('')
     setGeoPending(true)
     try {
-      const found = await geocodeVietnamAddress(query)
+      const found = await geocodeVietnamAddress(query, undefined, restaurantBias)
       if (token !== latestLookup.current) return
       if (!found) {
         setShowManualCoords(true)
-        setValidationError('Không tự tìm thấy tọa độ cho địa chỉ này. Hãy chọn gợi ý cụ thể hơn (thêm quận/thành phố) hoặc nhập tọa độ tay.')
+        setValidationError('Không tự tìm thấy tọa độ cho địa chỉ này. Hãy chọn gợi ý hoặc chấm trực tiếp trên bản đồ.')
         return
       }
       setDeliveryLat(found.latitude)
       setDeliveryLng(found.longitude)
+      setApproximateCoords(!!found.isApproximate)
       clearDeliveryQuote()
       if (autoQuote) {
         await requestDeliveryQuote(query, found.latitude, found.longitude)
@@ -163,7 +209,7 @@ function PickupForm({ restaurantId, userId, onCreated }: {
     } catch {
       if (token !== latestLookup.current) return
       setShowManualCoords(true)
-      setValidationError('Không thể tra cứu tọa độ tự động. Vui lòng thử lại hoặc nhập tọa độ tay.')
+      setValidationError('Không thể tra cứu tọa độ tự động. Vui lòng chấm trên bản đồ hoặc nhập tọa độ tay.')
     } finally {
       if (token === latestLookup.current) {
         setGeoPending(false)
@@ -182,6 +228,7 @@ function PickupForm({ restaurantId, userId, onCreated }: {
       if (token !== latestLookup.current) return
       setDeliveryLat(coords.latitude)
       setDeliveryLng(coords.longitude)
+      setApproximateCoords(false)
       clearDeliveryQuote()
 
       const resolved = await reverseGeocodeCoordinates(
@@ -207,6 +254,34 @@ function PickupForm({ restaurantId, userId, onCreated }: {
       if (token === latestLookup.current) {
         setGeoPending(false)
       }
+    }
+  }
+
+  async function pickMapCoordinates(coords: { latitude: string; longitude: string }) {
+    const token = ++latestLookup.current
+    clearSuggestions()
+    setAddressFocused(false)
+    setValidationError('')
+    setDeliveryLat(coords.latitude)
+    setDeliveryLng(coords.longitude)
+    setApproximateCoords(false)
+    clearDeliveryQuote()
+
+    let nextAddress = deliveryAddress.trim()
+    if (!nextAddress) {
+      const resolved = await reverseGeocodeCoordinates(
+        Number(coords.latitude),
+        Number(coords.longitude),
+      ).catch(() => null)
+      if (token !== latestLookup.current) return
+      if (resolved) {
+        nextAddress = resolved
+        setDeliveryAddress(resolved)
+      }
+    }
+
+    if (nextAddress) {
+      await requestDeliveryQuote(nextAddress, coords.latitude, coords.longitude)
     }
   }
 
@@ -321,6 +396,7 @@ function PickupForm({ restaurantId, userId, onCreated }: {
                   setDeliveryAddress(event.target.value)
                   setDeliveryLat('')
                   setDeliveryLng('')
+                  setApproximateCoords(false)
                   clearDeliveryQuote()
                 }}
                 disabled={pending || retrying}
@@ -331,9 +407,9 @@ function PickupForm({ restaurantId, userId, onCreated }: {
                 {searching && (
                   <p className="px-3 py-2 text-xs text-muted">Đang tìm địa chỉ gợi ý…</p>
                 )}
-                {suggestions.map((item) => (
+                {suggestions.map((item, idx) => (
                   <button
-                    key={`${item.latitude},${item.longitude},${item.displayName}`}
+                    key={`${item.placeId ?? ''}:${item.latitude ?? ''},${item.longitude ?? ''}:${idx}`}
                     type="button"
                     onMouseDown={(event) => {
                       event.preventDefault()
@@ -356,6 +432,14 @@ function PickupForm({ restaurantId, userId, onCreated }: {
                 onClick={() => void fillCurrentLocation()}
               >
                 {geoPending ? 'Đang định vị…' : 'Dùng vị trí hiện tại'}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                disabled={pending || retrying || geoPending || !deliveryAddress.trim()}
+                onClick={() => void lookupCoordinatesFromAddress(true)}
+              >
+                {geoPending ? 'Đang tìm…' : 'Tìm tọa độ từ địa chỉ'}
               </button>
               {hasValidCoords && !deliveryQuote && !deliveryQuoteMutation.isPending && (
                 <button
@@ -382,9 +466,18 @@ function PickupForm({ restaurantId, userId, onCreated }: {
                 ? 'Đang tự động định vị địa chỉ…'
                 : deliveryQuoteMutation.isPending
                   ? 'Đang tính phí giao Lalamove…'
-                  : `Đã định vị điểm giao (${parsedLat.toFixed(4)}, ${parsedLng.toFixed(4)})`}
+                  : approximateCoords
+                    ? `Đã định vị gần đúng theo tên đường (${parsedLat.toFixed(4)}, ${parsedLng.toFixed(4)}) — hãy kéo ghim trên bản đồ tới đúng nhà bạn.`
+                    : `Đã định vị điểm giao (${parsedLat.toFixed(4)}, ${parsedLng.toFixed(4)})`}
             </p>
           )}
+          <LocationMapPicker
+            latitude={hasValidCoords ? parsedLat : null}
+            longitude={hasValidCoords ? parsedLng : null}
+            bias={restaurantBias}
+            disabled={pending || retrying}
+            onPick={(coords) => void pickMapCoordinates(coords)}
+          />
           {showManualCoords && (
             <div className="grid grid-cols-2 gap-3 border-t border-stone-200 pt-3">
               <label className="block text-xs font-medium">

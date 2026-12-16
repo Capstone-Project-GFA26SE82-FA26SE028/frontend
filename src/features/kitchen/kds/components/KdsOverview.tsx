@@ -48,14 +48,14 @@ export function KdsOverview({
           const count = orders.filter((t) => t.status === c.status).length
           const isCurrent = activeColumn === c.status
           const toneStyles = {
-            waiting: 'bg-amber-50/70 border-amber-200/70 text-amber-900',
+            waiting: 'bg-slate-50/90 border-slate-200 text-slate-900',
             cooking: 'bg-sky-50/70 border-sky-200/70 text-sky-900',
             ready: 'bg-emerald-50/70 border-emerald-200/70 text-emerald-900',
             hold: 'bg-violet-50/70 border-violet-200/70 text-violet-900',
           }[c.tone]
 
           const countColors = {
-            waiting: 'text-amber-700',
+            waiting: 'text-slate-800',
             cooking: 'text-sky-700',
             ready: 'text-emerald-700',
             hold: 'text-violet-700',

@@ -11,6 +11,8 @@ export type OnlineRestaurant = {
   hotline: string
   logoUrl: string | null
   timeZone?: string
+  latitude?: number | null
+  longitude?: number | null
   openingHours?: RestaurantOpeningHour[]
 }
 

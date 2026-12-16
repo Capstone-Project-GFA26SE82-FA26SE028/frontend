@@ -16,6 +16,13 @@ export const kitchenRoute: RouteObject = {
           .KdsPage,
       }),
     },
+    {
+      path: 'profile',
+      lazy: async () => ({
+        Component: (await import('../features/profile/pages/ProfilePage'))
+          .ProfilePage,
+      }),
+    },
     { path: '*', element: <Navigate to="/kitchen" replace /> },
   ],
 }

@@ -6,6 +6,7 @@ export function Modal({
   onClose,
   size = 'default',
   subtitle,
+  className = '',
   closeLabel = 'Đóng',
 }: {
   title: string
@@ -13,6 +14,7 @@ export function Modal({
   onClose: () => void
   size?: 'default' | 'wide'
   subtitle?: string
+  className?: string
   closeLabel?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -37,7 +39,7 @@ export function Modal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
-      className={`modal-scroll fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] ${size === 'wide' ? 'max-w-3xl' : 'max-w-lg'} overflow-y-auto rounded-3xl border-0 bg-white p-0 text-ink shadow-2xl`}
+      className={`modal-scroll fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] ${size === 'wide' ? 'max-w-3xl' : 'max-w-lg'} overflow-y-auto rounded-3xl border-0 bg-white p-0 text-ink shadow-2xl ${className}`}
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-100 bg-white px-6 py-3">
         <div className="min-w-0">
