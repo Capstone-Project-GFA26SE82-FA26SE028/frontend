@@ -6,6 +6,7 @@ import { RolesPage } from '../features/admin/roles/pages/RolesPage'
 import { UsersPage } from '../features/admin/users/pages/UsersPage'
 import { ProfilePage } from '../features/profile/pages/ProfilePage'
 import { Link, type RouteObject } from 'react-router-dom'
+import { NotificationAdminPage } from '../features/admin/notifications/pages/NotificationAdminPage'
 import { StaffLayout } from '../layouts/staff/StaffLayout'
 
 export const adminRoute: RouteObject = {
@@ -18,6 +19,7 @@ export const adminRoute: RouteObject = {
     { path: 'roles', element: <RolesPage /> },
     { path: 'tax-fees', element: <TaxFeesPage /> },
     { path: 'payment-methods', element: <PaymentMethodsPage /> },
+    { path: 'notifications', element: <NotificationAdminPage /> },
     { path: 'restaurant', element: <RestaurantInfoPage /> },
     {
       path: '*',
