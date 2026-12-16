@@ -1,6 +1,6 @@
 import { kdsToneStyles } from '../constants'
 import { Icon } from '../../../../components/Icon/Icon'
-import { elapsed, formatOrderCode, getTicketTimeUrgency } from '../utils/format'
+import { elapsed, getTicketTimeUrgency } from '../utils/format'
 import { KdsDishLine } from './KdsDishLine'
 import type {
   Ticket,
@@ -40,9 +40,7 @@ export function KdsOrderCard({
   const isAnyWarning =
     !isAnyLate && lineUrgencies.some((u) => u.status === 'warning')
 
-  // Định dạng mã đơn ngắn gọn, tránh tràn lề thẻ bếp
   const tableCode = order.lines.find((line) => line.tableCode)?.tableCode
-  const orderDisplay = formatOrderCode(order.id)
   const destination = tableCode ? `Bàn ${tableCode}` : order.lines.some((line) => line.channel === 'Takeaway') ? 'Mang đi' : null
 
   // Đếm tiến độ món của cả đơn hàng
@@ -69,12 +67,6 @@ export function KdsOrderCard({
           {destination && (
             <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">{destination}</span>
           )}
-          <span
-            className="truncate text-base font-black tracking-tight text-slate-900"
-            title={`Mã đơn: ${order.id}`}
-          >
-            {orderDisplay}
-          </span>
           {totalInOrder > 1 && (
             <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
               {readyInOrder}/{totalInOrder} xong

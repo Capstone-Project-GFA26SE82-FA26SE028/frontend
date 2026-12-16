@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Icon } from '../../../../components/Icon/Icon'
 import { Modal } from '../../../../components/Modal/Modal'
 import { KdsNoteBox } from './KdsNoteBox'
+import { KdsDishBackground } from './KdsDishBackground'
 import { RecipeModal } from './RecipeModal'
 import { kdsPriorityPresets, kdsRemakePresets } from '../constants'
 import { useKds } from '../hooks/useKds'
@@ -27,6 +28,7 @@ export function KdsOperations({
   onToggleLate,
 }: KdsOperationsProps = {}) {
   const { tasks, items, batches, run, pending, stationId } = useKds()
+  const itemImages = new Map(items.map((item) => [item.itemId, item.imageUrl]))
   const [showBatchModal, setShowBatchModal] = useState(false)
   const [showFireModal, setShowFireModal] = useState(false)
   const [showActionModal, setShowActionModal] = useState(false)
@@ -354,12 +356,13 @@ export function KdsOperations({
                     return (
                       <div
                         key={`${batch.kitchenStationId}-${batch.itemId}-${batch.tasks.map((t) => t.kitchenTaskId).join(',')}`}
-                        className={`flex flex-col justify-between rounded-2xl border p-4 transition-all ${
+                        className={`relative isolate flex flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-all ${
                           batchNote
                             ? 'border-amber-300 bg-amber-50/60'
                             : 'border-emerald-200/80 bg-emerald-50/30'
                         }`}
                       >
+                        <KdsDishBackground image={itemImages.get(batch.itemId)} />
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             <div>
@@ -461,8 +464,9 @@ export function KdsOperations({
                   {cookingGroups.map((group) => (
                     <div
                       key={group.key}
-                      className="flex flex-col justify-between gap-3 rounded-2xl border border-sky-200/80 bg-sky-50/40 p-4"
+                      className="relative isolate flex flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-sky-200/80 bg-sky-50/40 p-4"
                     >
+                      <KdsDishBackground image={itemImages.get(group.tasks[0]?.itemId)} />
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <p className="font-extrabold text-slate-900">{group.itemName}</p>
