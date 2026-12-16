@@ -41,6 +41,11 @@ export function ItemFormModal({
           event.preventDefault()
           if (pending || image.error || !categories.data) return
           const data = new FormData(event.currentTarget)
+          const minutes = String(data.get('preparationTimeMinutes') ?? '').trim()
+          // The update API uses zero to clear a previously configured time.
+          const preparationTimeMinutes = minutes
+            ? Number(minutes)
+            : item?.preparationTimeMinutes == null ? undefined : 0
           mutation.mutate({
             method: item ? 'put' : 'post',
             path: item ? `/items/${item.itemId}` : '/items',
@@ -49,6 +54,7 @@ export function ItemFormModal({
               categoryId: data.get('category'),
               description: String(data.get('description')).trim() || null,
               imageUrl: image.imageUrl,
+              preparationTimeMinutes,
               ...(item ? { version: item.version } : {}),
             },
           })
@@ -98,6 +104,19 @@ export function ItemFormModal({
               </select>
             </Field>
           </QueryState>
+          <Field label="Thời gian nấu dự kiến (phút)">
+            <input
+              name="preparationTimeMinutes"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={2147483647}
+              step={1}
+              placeholder="Ví dụ: 15"
+              defaultValue={item?.preparationTimeMinutes ?? ''}
+              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+            />
+          </Field>
           <Field label="Mô tả">
             <textarea
               name="description"

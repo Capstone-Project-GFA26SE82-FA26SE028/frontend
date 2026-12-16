@@ -14,6 +14,7 @@ export const itemSchema = z.object({
   itemName: z.string(),
   description: z.string().nullable(),
   imageUrl: z.string().nullable(),
+  preparationTimeMinutes: z.number().int().nullish(),
   availability: z.enum(['Available', 'OutOfStock', 'Inactive']),
   version: z.string(),
 })
