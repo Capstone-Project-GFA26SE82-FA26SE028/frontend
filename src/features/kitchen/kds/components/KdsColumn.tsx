@@ -57,7 +57,11 @@ export function KdsColumn({
       </div>
 
       {/* Tickets List - Cuộn độc lập bên trong mỗi ô */}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 overflow-y-auto">
+      <div
+        className={`flex min-h-0 flex-1 flex-col gap-3 p-3 overflow-y-auto ${
+          column.status === 'Ready' ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : ''
+        }`}
+      >
         {items.map((order) => (
           <KdsOrderCard
             key={order.id}
