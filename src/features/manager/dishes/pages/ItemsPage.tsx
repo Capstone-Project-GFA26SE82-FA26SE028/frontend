@@ -19,7 +19,7 @@ import { ItemViewToggle } from '../components/ItemViewToggle'
 import { useItemViewMode } from '../hooks/useItemViewMode'
 import { useCatalogMutation } from '../hooks/useCatalogMutation'
 import { useCategoryChoices } from '../hooks/useCategoryChoices'
-import { useItems } from '../hooks/useItems'
+import { buildEffectivePriceMap, useItemPrices, useItems } from '../hooks/useItems'
 import { type Item } from '../types/catalog'
 
 export function ItemsPage() {
@@ -33,6 +33,8 @@ export function ItemsPage() {
   const [target, setTarget] = useState<Item | null>(null)
   const categories = useCategoryChoices()
   const list = useItems(query, categoryId, status, page)
+  const prices = useItemPrices()
+  const pricesByItem = buildEffectivePriceMap(prices.data)
   const mutation = useCatalogMutation(() => {
     setForm(null)
     setTarget(null)
@@ -114,12 +116,16 @@ export function ItemsPage() {
           {view === 'card' ? (
             <ItemCardGrid
               items={list.data?.items || []}
+              pricesByItem={pricesByItem}
+              pricesLoading={prices.isPending}
               onEdit={(item) => setForm({ item })}
               onStatus={setTarget}
             />
           ) : (
             <ItemList
               items={list.data?.items || []}
+              pricesByItem={pricesByItem}
+              pricesLoading={prices.isPending}
               onEdit={(item) => setForm({ item })}
               onStatus={setTarget}
             />

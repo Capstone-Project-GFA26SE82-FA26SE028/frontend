@@ -1,10 +1,17 @@
+import { formatCurrency } from '../../../../utils/currency'
 import { tableClass } from '../constants/styles'
 import type { ItemCollectionProps } from '../types/catalog'
 import { ItemActions } from './ItemActions'
 import { ItemImage } from './ItemImage'
 import { ItemStatusBadge } from './ItemStatusBadge'
 
-export function ItemList({ items, onEdit, onStatus }: ItemCollectionProps) {
+export function ItemList({
+  items,
+  pricesByItem = {},
+  pricesLoading = false,
+  onEdit,
+  onStatus,
+}: ItemCollectionProps) {
   return (
     <div className="overflow-x-auto">
       <table className={tableClass} aria-label="Món ăn dạng danh sách">
@@ -12,6 +19,8 @@ export function ItemList({ items, onEdit, onStatus }: ItemCollectionProps) {
           <tr>
             <th>Món ăn</th>
             <th>Danh mục</th>
+            <th>Giá bán</th>
+            <th>Thời gian chế biến</th>
             <th>Tình trạng bán</th>
             <th className="text-right">Thao tác</th>
           </tr>
@@ -40,6 +49,22 @@ export function ItemList({ items, onEdit, onStatus }: ItemCollectionProps) {
                 </div>
               </td>
               <td>{item.categoryName}</td>
+              <td className="whitespace-nowrap text-sm tabular-nums">
+                {pricesByItem[item.itemId] !== undefined ? (
+                  <span className="font-semibold text-slate-800">
+                    {formatCurrency(pricesByItem[item.itemId])}
+                  </span>
+                ) : pricesLoading ? (
+                  <span className="text-slate-400">Đang tải…</span>
+                ) : (
+                  <span className="text-amber-700">Chưa có giá</span>
+                )}
+              </td>
+              <td className="whitespace-nowrap text-sm text-slate-600">
+                {item.preparationTimeMinutes && item.preparationTimeMinutes > 0
+                  ? `${item.preparationTimeMinutes} phút`
+                  : 'Mặc định'}
+              </td>
               <td>
                 <ItemStatusBadge item={item} />
               </td>

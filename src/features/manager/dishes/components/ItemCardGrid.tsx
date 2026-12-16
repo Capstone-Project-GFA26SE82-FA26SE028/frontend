@@ -1,9 +1,16 @@
+import { formatCurrency } from '../../../../utils/currency'
 import type { ItemCollectionProps } from '../types/catalog'
 import { ItemActions } from './ItemActions'
 import { ItemImage } from './ItemImage'
 import { ItemStatusBadge } from './ItemStatusBadge'
 
-export function ItemCardGrid({ items, onEdit, onStatus }: ItemCollectionProps) {
+export function ItemCardGrid({
+  items,
+  pricesByItem = {},
+  pricesLoading = false,
+  onEdit,
+  onStatus,
+}: ItemCollectionProps) {
   return (
     <ul
       aria-label="Món ăn dạng thẻ"
@@ -34,6 +41,16 @@ export function ItemCardGrid({ items, onEdit, onStatus }: ItemCollectionProps) {
               </h2>
               <p className="mt-1 break-words text-sm text-slate-500">
                 {item.itemCode}
+                {item.preparationTimeMinutes && item.preparationTimeMinutes > 0
+                  ? ` · Chế biến ${item.preparationTimeMinutes} phút`
+                  : ''}
+              </p>
+              <p className="mt-1.5 text-base font-bold tabular-nums text-emerald-800">
+                {pricesByItem[item.itemId] !== undefined
+                  ? formatCurrency(pricesByItem[item.itemId])
+                  : pricesLoading
+                    ? 'Đang tải giá…'
+                    : 'Chưa có giá'}
               </p>
             </div>
             {item.description && (

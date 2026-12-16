@@ -10,6 +10,8 @@ export type Item = z.infer<typeof itemSchema>
 export type ItemViewMode = 'card' | 'list'
 export type ItemCollectionProps = {
   items: Item[]
+  pricesByItem?: Record<string, number>
+  pricesLoading?: boolean
   onEdit: (item: Item) => void
   onStatus: (item: Item) => void
 }
