@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Icon } from '../../components/Icon/Icon'
 import { useAppSelector } from '../../app/hooks'
@@ -18,6 +18,27 @@ export function KitchenLayout() {
 function KitchenWorkspace() {
   const { state, pending, loading, errors, dismissFeedback, stations } =
     useKds()
+  const [focus, setFocus] = useState(false)
+  const toggleFocus = useCallback(() => {
+    setFocus((prev) => {
+      const next = !prev
+      if (next) {
+        void document.documentElement.requestFullscreen?.().catch(() => {})
+      } else if (document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {})
+      }
+      return next
+    })
+  }, [])
+  useEffect(() => {
+    const syncFullscreen = () => {
+      if (!document.fullscreenElement) {
+        setFocus(false)
+      }
+    }
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen)
+  }, [])
   useEffect(() => {
     const old = document.title
     document.title = 'DineLink · Kitchen display'
@@ -38,10 +59,12 @@ function KitchenWorkspace() {
       >
         Đến nội dung màn hình bếp
       </a>
-      <KdsWorkspaceHeader />
+      <KdsWorkspaceHeader focus={focus} onToggleFocus={toggleFocus} />
       <main
         id="kitchen-main"
-        className="mx-auto flex w-full max-w-[1920px] flex-1 min-h-0 flex-col overflow-hidden px-2.5 py-1.5 sm:px-4 sm:py-2"
+        className={`mx-auto flex w-full flex-1 min-h-0 flex-col overflow-hidden px-2.5 py-1.5 sm:px-4 sm:py-2 ${
+          focus ? '' : 'max-w-[1920px]'
+        }`}
       >
         {(loading || pending) && (
           <p role="status" className="mb-1 text-xs text-emerald-800">

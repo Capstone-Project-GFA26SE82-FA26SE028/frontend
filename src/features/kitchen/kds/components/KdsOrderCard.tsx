@@ -1,130 +1,99 @@
-import { kdsToneStyles } from '../constants'
-import { Icon } from '../../../../components/Icon/Icon'
-import { elapsed, formatOrderCode, getTicketTimeUrgency } from '../utils/format'
+import { kdsColumns, kdsToneStyles } from '../constants'
+import { formatOrderCode, getTicketTimeUrgency } from '../utils/format'
 import { KdsDishLine } from './KdsDishLine'
-import type {
-  Ticket,
-  Dish,
-  KdsOrder,
-  KdsColumnDefinition,
-  KdsActions,
-} from '../types'
+import type { Ticket, Dish, KdsActions } from '../types'
 
 type Props = KdsActions & {
-  order: KdsOrder
+  ticket: Ticket
   active: Ticket[]
   dishes: Dish[]
-  column: KdsColumnDefinition
   now: number
   late: (ticket: Ticket) => boolean
 }
 
 export function KdsOrderCard({
-  order,
+  ticket,
   active,
   dishes,
-  column,
   now,
   late,
   onSelect,
   onRecipe,
   onTransition,
 }: Props) {
+  const column =
+    kdsColumns.find((c) => c.status === ticket.status) ?? kdsColumns[0]
   const tone = kdsToneStyles[column.tone]
+  const dish = dishes.find((item) => item.id === ticket.dishId)
+  if (!dish) return null
 
-  // Tính toán mức độ khẩn cấp theo thời gian của từng món trong đơn
-  const lineUrgencies = order.lines.map((t) =>
-    getTicketTimeUrgency(t, now, late(t)),
+  const urgency = getTicketTimeUrgency(ticket, now, late(ticket))
+  const isLate = urgency.status === 'late'
+  const isWarning = !isLate && urgency.status === 'warning'
+
+  const orderDisplay = formatOrderCode(
+    ticket.order,
+    ticket.tableCode,
+    ticket.channel,
   )
-  const isAnyLate = lineUrgencies.some((u) => u.status === 'late')
-  const isAnyWarning =
-    !isAnyLate && lineUrgencies.some((u) => u.status === 'warning')
-
-  // Định dạng mã đơn ngắn gọn, tránh tràn lề thẻ bếp
-  const orderDisplay = formatOrderCode(order.id)
-
-  // Đếm tiến độ món của cả đơn hàng
-  const totalInOrder = active.filter((t) => t.order === order.id).length
+  const totalInOrder = active.filter((t) => t.order === ticket.order).length
   const readyInOrder = active.filter(
-    (t) => t.order === order.id && t.status === 'Ready',
+    (t) => t.order === ticket.order && t.status === 'Ready',
   ).length
+
+  const borderStyle = isLate
+    ? 'kds-card-late'
+    : isWarning
+      ? 'kds-card-warning'
+      : 'border'
 
   return (
     <article
-      key={order.id}
-      className={`min-w-0 rounded-2xl border bg-white p-4 shadow-xs transition-all ${
-        isAnyLate
-          ? 'border-t-4 border-t-rose-500 border-slate-200/90'
-          : isAnyWarning
-            ? 'border-t-4 border-t-amber-500 border-slate-200/90'
-            : `border-t-4 ${tone.card} border-slate-200/90`
-      }`}
-      aria-label={`Đơn ${column.title}, ${order.lines.length} dòng món`}
+      data-status={ticket.status}
+      className={`flex h-full min-w-0 flex-col rounded-2xl p-4 shadow-xs transition-colors duration-200 ${tone.card} ${borderStyle}`}
+      aria-label={`Món ${dish.name}, ${orderDisplay}, trạng thái ${column.title}`}
     >
-      {/* Header vé đơn hàng tối giản, dễ đọc từ xa */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+      {/* Header thẻ: Tên bàn luôn hiển thị đầy đủ + Badge trạng thái */}
+      <div className={`flex items-center justify-between gap-2 border-b pb-2.5 ${tone.divider}`}>
+        <div className="flex min-w-0 items-center gap-2">
           <span
-            className="truncate text-base font-black tracking-tight text-slate-900"
-            title={`Mã đơn: ${order.id}`}
+            className="whitespace-nowrap text-lg font-black tracking-tight text-slate-900"
+            title={
+              ticket.tableCode
+                ? `Bàn ${ticket.tableCode} · Mã đơn: ${ticket.order}`
+                : `Mã đơn: ${ticket.order}`
+            }
           >
             {orderDisplay}
           </span>
           {totalInOrder > 1 && (
-            <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
-              {readyInOrder}/{totalInOrder} xong
+            <span className="shrink-0 rounded-md bg-white/80 px-1.5 py-0.5 text-xs font-bold text-slate-600">
+              {readyInOrder}/{totalInOrder}
             </span>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          {order.vip && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-extrabold text-amber-900">
-              <Icon name="crown" size={12} className="text-amber-600" />
-              VIP
-            </span>
-          )}
-
-          {/* Badge Thời gian trôi qua */}
-          {isAnyLate ? (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-extrabold text-rose-700 whitespace-nowrap">
-              <Icon name="clock" size={13} className="text-rose-600" />
-              {elapsed(order.created, now)}
-            </span>
-          ) : isAnyWarning ? (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 whitespace-nowrap">
-              <Icon name="clock" size={13} className="text-amber-600" />
-              {elapsed(order.created, now)}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-0.5 text-xs font-bold text-slate-700 tabular-nums whitespace-nowrap">
-              <Icon name="clock" size={13} className="text-slate-500" />
-              {elapsed(order.created, now)}
-            </span>
-          )}
-        </div>
+        <span
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${tone.badge}`}
+        >
+          <span className={`size-1.5 rounded-full ${tone.dot}`} />
+          {column.title}
+        </span>
       </div>
 
-      {/* Danh sách từng dòng món */}
-      <div className="divide-y divide-dashed divide-slate-100">
-        {order.lines.map((ticket) => {
-          const dish = dishes.find((item) => item.id === ticket.dishId)
-          return dish ? (
-            <KdsDishLine
-              key={ticket.id}
-              ticket={ticket}
-              dish={dish}
-              column={column}
-              now={now}
-              late={late}
-              onSelect={onSelect}
-              onRecipe={onRecipe}
-              onTransition={onTransition}
-            />
-          ) : null
-        })}
+      {/* Nội dung món */}
+      <div className="flex flex-1 flex-col">
+        <KdsDishLine
+          ticket={ticket}
+          dish={dish}
+          column={column}
+          now={now}
+          late={late}
+          onSelect={onSelect}
+          onRecipe={onRecipe}
+          onTransition={onTransition}
+        />
       </div>
     </article>
   )
 }
-

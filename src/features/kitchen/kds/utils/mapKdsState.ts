@@ -43,6 +43,8 @@ export function mapKdsState({
     .map((task) => ({
       id: task.kitchenTaskId,
       order: task.orderNumber,
+      tableCode: task.tableCode,
+      channel: task.channel,
       dishId: task.itemId,
       quantity: task.quantity,
       note: [

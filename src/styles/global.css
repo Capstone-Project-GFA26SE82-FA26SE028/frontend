@@ -101,6 +101,38 @@ dialog[open] {
     transform: translateY(0);
   }
 }
+@keyframes kds-blink-warning {
+  0%,
+  100% {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 2px rgb(245 158 11 / 0.22);
+  }
+  50% {
+    border-color: #fcd34d;
+    box-shadow: 0 0 0 5px rgb(245 158 11 / 0.06);
+  }
+}
+@keyframes kds-blink-late {
+  0%,
+  100% {
+    border-color: #e11d48;
+    box-shadow: 0 0 0 3px rgb(225 29 72 / 0.28);
+  }
+  50% {
+    border-color: #fda4af;
+    box-shadow: 0 0 0 6px rgb(225 29 72 / 0.08);
+  }
+}
+.kds-card-warning {
+  border-width: 2px;
+  border-color: #f59e0b;
+  animation: kds-blink-warning 1.5s ease-in-out infinite;
+}
+.kds-card-late {
+  border-width: 2px;
+  border-color: #e11d48;
+  animation: kds-blink-late 0.95s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

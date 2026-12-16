@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Icon } from '../../../../components/Icon/Icon'
 import { Modal } from '../../../../components/Modal/Modal'
 import { kdsPriorityPresets, kdsRemakePresets } from '../constants'
-import { clock } from '../utils/format'
+import { clock, formatOrderCode } from '../utils/format'
 import { KdsNoteBox } from './KdsNoteBox'
 import type { Ticket, Dish } from '../types'
 
@@ -50,6 +50,15 @@ export function KdsDishDetailModal({
             Chạm để mở công thức chế biến
           </span>
         </button>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center rounded-lg bg-slate-900 px-2.5 py-1 text-sm font-black text-white">
+            {formatOrderCode(ticket.order, ticket.tableCode, ticket.channel)}
+          </span>
+          <span className="text-xs font-medium text-slate-500">
+            Mã đơn: {ticket.order}
+          </span>
+        </div>
 
         <h3 className="text-xl font-extrabold text-slate-900">
           ×{ticket.quantity} · {dish.name}

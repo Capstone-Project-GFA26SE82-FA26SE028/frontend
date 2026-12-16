@@ -15,6 +15,7 @@ type KdsOperationsProps = {
   onToggleFocus?: () => void
   area?: string
   lateCount?: number
+  dark?: boolean
 }
 
 export function KdsOperations({
@@ -22,6 +23,7 @@ export function KdsOperations({
   focus,
   onToggleFocus,
   lateCount = 0,
+  dark = false,
 }: KdsOperationsProps = {}) {
   const { tasks, items, batches, run, pending, stationId } = useKds()
   const [showBatchModal, setShowBatchModal] = useState(false)
@@ -169,149 +171,175 @@ export function KdsOperations({
 
   return (
     <>
-      {/* Quick Action Toolbar - Tối giản cho màn hình cảm ứng */}
-      <section
+      {/* Quick Action Toolbar - Gộp chung vào header bếp */}
+      <div
+        role="toolbar"
         aria-label="Điều phối bếp tiện gọn"
-        className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-3 py-2 shadow-2xs"
+        className="flex flex-wrap items-center gap-1.5"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Đồng hồ và Trạng thái hàng chờ */}
-          {now !== undefined && (
-            <div className="flex items-center gap-2 border-r border-slate-200 pr-2.5">
-              <span className="flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-sm font-black tabular-nums text-slate-900">
-                <Icon name="clock" size={16} className="text-emerald-700" />
-                {clock(now)}
+        {/* Đồng hồ và Trạng thái hàng chờ */}
+        {now !== undefined && (
+          <div className={`flex items-center gap-1.5 border-r pr-2 ${dark ? 'border-white/20' : 'border-slate-200'}`}>
+            <span className={`flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-black tabular-nums sm:text-sm ${
+              dark ? 'border border-white/15 bg-white/10 text-white' : 'bg-slate-100 text-slate-900'
+            }`}>
+              <Icon name="clock" size={15} className={dark ? 'text-emerald-300' : 'text-emerald-700'} />
+              {clock(now)}
+            </span>
+
+            {lateCount > 0 ? (
+              <span className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-extrabold ${
+                dark ? 'bg-rose-500/90 text-white' : 'bg-rose-100 text-rose-800'
+              }`}>
+                <span className={`size-2 rounded-full animate-pulse ${dark ? 'bg-white' : 'bg-rose-600'}`} />
+                {lateCount} trễ
               </span>
+            ) : (
+              <span className={`hidden 2xl:inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold ${
+                dark ? 'border border-emerald-400/30 bg-emerald-500/20 text-emerald-100' : 'bg-emerald-50 text-emerald-800'
+              }`}>
+                <span className={`size-2 rounded-full ${dark ? 'bg-emerald-400' : 'bg-emerald-600'}`} />
+                Đúng hạn
+              </span>
+            )}
+          </div>
+        )}
 
-              {lateCount > 0 ? (
-                <span className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-rose-100 px-3 text-xs font-extrabold text-rose-800 sm:text-sm">
-                  <span className="size-2 rounded-full bg-rose-600 animate-pulse" />
-                  {lateCount} trễ
-                </span>
-              ) : (
-                <span className="hidden sm:inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-50 px-3 text-xs font-bold text-emerald-800">
-                  <span className="size-2 rounded-full bg-emerald-600" />
-                  Đúng hạn
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Nút Tình trạng thực đơn & Kho nguyên liệu */}
-          <button
-            type="button"
-            onClick={() => setShowMenuModal(true)}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition-all active:scale-[0.97] ${
-              outOfStockCount > 0 || zeroStockIngredients.length > 0
-                ? 'border-amber-300 bg-amber-50 text-amber-900 shadow-xs hover:bg-amber-100'
+        {/* Nút Tình trạng thực đơn & Kho nguyên liệu */}
+        <button
+          type="button"
+          onClick={() => setShowMenuModal(true)}
+          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-all active:scale-[0.97] sm:text-sm ${
+            outOfStockCount > 0 || zeroStockIngredients.length > 0
+              ? dark
+                ? 'border-amber-300/60 bg-amber-400/20 text-amber-100 hover:bg-amber-400/30'
+                : 'border-amber-300 bg-amber-50 text-amber-900 shadow-xs hover:bg-amber-100'
+              : dark
+                ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
                 : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
-            }`}
-          >
-            <Icon
-              name="store"
-              size={17}
-              className={
-                outOfStockCount > 0 || zeroStockIngredients.length > 0
-                  ? 'text-amber-700'
-                  : 'text-slate-600'
-              }
-            />
-            <span>Báo hết & Kho</span>
-            {outOfStockCount > 0 && (
-              <span className="flex items-center justify-center rounded-full bg-rose-600 px-2 py-0.5 text-xs font-extrabold text-white">
-                {outOfStockCount}
-              </span>
-            )}
-            {zeroStockIngredients.length > 0 && (
-              <span className="flex items-center justify-center rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-xs font-extrabold text-rose-800">
-                {zeroStockIngredients.length} cạn
-              </span>
-            )}
-          </button>
-
-          {/* Nút Nấu theo mẻ */}
-          <button
-            type="button"
-            onClick={() => setShowBatchModal(true)}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition-all active:scale-[0.97] ${
-              batches.length > 0
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-900 shadow-xs hover:bg-emerald-100'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <Icon name="grid" size={17} className="text-emerald-700" />
-            <span>Gom mẻ</span>
-            {batches.length > 0 && (
-              <span className="flex size-5 items-center justify-center rounded-full bg-emerald-700 text-xs font-extrabold text-white">
-                {batches.length}
-              </span>
-            )}
-          </button>
-
-          {/* Nút Lên món theo đợt (Fire Course) */}
-          <button
-            type="button"
-            onClick={() => {
-              if (holdTasks.length > 0) {
-                const firstHold = holdTasks[0]
-                if (firstHold.tableSessionId) {
-                  setFireTargetTask({
-                    sessionId: firstHold.tableSessionId,
-                    orderId: firstHold.orderId,
-                  })
-                }
-              }
-              setShowFireModal(true)
-            }}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition-all active:scale-[0.97] ${
-              holdTasks.length > 0
-                ? 'border-violet-300 bg-violet-50 text-violet-900 shadow-xs hover:bg-violet-100'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <Icon
-              name="fire"
-              size={17}
-              className={holdTasks.length > 0 ? 'text-violet-600' : 'text-slate-500'}
-            />
-            <span>Lên đợt</span>
-            {holdTasks.length > 0 && (
-              <span className="flex size-5 items-center justify-center rounded-full bg-violet-600 text-xs font-extrabold text-white">
-                {holdTasks.length}
-              </span>
-            )}
-          </button>
-
-          {/* Nút Xử lý & Làm lại món */}
-          <button
-            type="button"
-            onClick={() => setShowActionModal(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 transition-all hover:bg-slate-50 active:scale-[0.97]"
-          >
-            <Icon name="settings" size={17} className="text-slate-600" />
-            <span>Ưu tiên / Làm lại</span>
-          </button>
-        </div>
-
-        {/* Khối bên phải: Nút Toàn màn hình lớn cho tablet/touch */}
-        <div className="flex items-center gap-2">
-          {onToggleFocus && (
-            <button
-              type="button"
-              onClick={onToggleFocus}
-              aria-pressed={focus}
-              className={`flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition-all active:scale-95 ${
-                focus
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                  : 'border-slate-200/90 bg-white text-slate-800 hover:bg-slate-50'
-              }`}
-            >
-              <Icon name={focus ? 'close' : 'monitor'} size={17} />
-              <span>{focus ? 'Thoát' : 'Toàn màn hình'}</span>
-            </button>
+          }`}
+        >
+          <Icon
+            name="store"
+            size={16}
+            className={
+              outOfStockCount > 0 || zeroStockIngredients.length > 0
+                ? dark ? 'text-amber-300' : 'text-amber-700'
+                : dark ? 'text-emerald-200' : 'text-slate-600'
+            }
+          />
+          <span>Báo hết & Kho</span>
+          {outOfStockCount > 0 && (
+            <span className="flex items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white">
+              {outOfStockCount}
+            </span>
           )}
-        </div>
-      </section>
+          {zeroStockIngredients.length > 0 && (
+            <span className="flex items-center justify-center rounded-full border border-rose-300 bg-rose-100 px-1.5 py-0.5 text-[11px] font-extrabold text-rose-800">
+              {zeroStockIngredients.length} cạn
+            </span>
+          )}
+        </button>
+
+        {/* Nút Nấu theo mẻ */}
+        <button
+          type="button"
+          onClick={() => setShowBatchModal(true)}
+          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-all active:scale-[0.97] sm:text-sm ${
+            batches.length > 0
+              ? dark
+                ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100 hover:bg-emerald-400/30'
+                : 'border-emerald-300 bg-emerald-50 text-emerald-900 shadow-xs hover:bg-emerald-100'
+              : dark
+                ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <Icon name="grid" size={16} className={dark ? 'text-emerald-300' : 'text-emerald-700'} />
+          <span>Gom mẻ</span>
+          {batches.length > 0 && (
+            <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500 text-[11px] font-extrabold text-white">
+              {batches.length}
+            </span>
+          )}
+        </button>
+
+        {/* Nút Lên món theo đợt (Fire Course) */}
+        <button
+          type="button"
+          onClick={() => {
+            if (holdTasks.length > 0) {
+              const firstHold = holdTasks[0]
+              if (firstHold.tableSessionId) {
+                setFireTargetTask({
+                  sessionId: firstHold.tableSessionId,
+                  orderId: firstHold.orderId,
+                })
+              }
+            }
+            setShowFireModal(true)
+          }}
+          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-all active:scale-[0.97] sm:text-sm ${
+            holdTasks.length > 0
+              ? dark
+                ? 'border-violet-300/60 bg-violet-400/25 text-violet-100 hover:bg-violet-400/35'
+                : 'border-violet-300 bg-violet-50 text-violet-900 shadow-xs hover:bg-violet-100'
+              : dark
+                ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <Icon
+            name="fire"
+            size={16}
+            className={
+              holdTasks.length > 0
+                ? dark ? 'text-violet-300' : 'text-violet-600'
+                : dark ? 'text-white/80' : 'text-slate-500'
+            }
+          />
+          <span>Lên đợt</span>
+          {holdTasks.length > 0 && (
+            <span className="flex size-5 items-center justify-center rounded-full bg-violet-500 text-[11px] font-extrabold text-white">
+              {holdTasks.length}
+            </span>
+          )}
+        </button>
+
+        {/* Nút Xử lý & Làm lại món */}
+        <button
+          type="button"
+          onClick={() => setShowActionModal(true)}
+          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-all active:scale-[0.97] sm:text-sm ${
+            dark
+              ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <Icon name="settings" size={16} className={dark ? 'text-white/80' : 'text-slate-600'} />
+          <span>Ưu tiên / Làm lại</span>
+        </button>
+
+        {onToggleFocus && (
+          <button
+            type="button"
+            onClick={onToggleFocus}
+            aria-pressed={focus}
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-all active:scale-95 sm:text-sm ${
+              focus
+                ? dark
+                  ? 'border-emerald-300/60 bg-emerald-400/25 text-emerald-100 hover:bg-emerald-400/35'
+                  : 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                : dark
+                  ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                  : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+            }`}
+          >
+            <Icon name={focus ? 'close' : 'monitor'} size={16} />
+            <span>{focus ? 'Thoát' : 'Toàn màn hình'}</span>
+          </button>
+        )}
+      </div>
 
       {/* Modal 1: Nấu theo mẻ (Batch Cooking Modal) */}
       {showBatchModal && (
@@ -384,6 +412,7 @@ export function KdsOperations({
                               const orderLabel = formatOrderCode(
                                 matchedTask?.orderNumber || t.orderNumber,
                                 matchedTask?.tableCode,
+                                matchedTask?.channel,
                               )
                               return (
                                 <label
@@ -614,7 +643,7 @@ export function KdsOperations({
                 <option value="">-- Bấm để chọn món cần xử lý --</option>
                 {selectableTasks.map((t) => (
                   <option key={t.kitchenTaskId} value={t.kitchenTaskId}>
-                    {formatOrderCode(t.orderNumber, t.tableCode)} · {t.nameSnapshot} × {t.quantity} [{t.status}]
+                    {formatOrderCode(t.orderNumber, t.tableCode, t.channel)} · {t.nameSnapshot} × {t.quantity} [{t.status}]
                   </option>
                 ))}
               </select>
@@ -631,7 +660,7 @@ export function KdsOperations({
               <div className="space-y-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-base font-bold text-slate-900">
-                    {task.orderNumber} · {task.nameSnapshot} × {task.quantity}
+                    {formatOrderCode(task.orderNumber, task.tableCode, task.channel)} · {task.nameSnapshot} × {task.quantity}
                   </h4>
                   <span className="rounded-lg bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
                     Trạng thái: {task.status}
@@ -1031,7 +1060,7 @@ export function KdsOperations({
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      🔴 Cạn kho ({zeroStockIngredients.length})
+                      Cạn kho ({zeroStockIngredients.length})
                     </button>
                     <button
                       type="button"
@@ -1042,7 +1071,7 @@ export function KdsOperations({
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      🟠 Sắp hết ({lowStockIngredients.length})
+                      Sắp hết ({lowStockIngredients.length})
                     </button>
                     <button
                       type="button"
@@ -1053,7 +1082,7 @@ export function KdsOperations({
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      🟢 Đủ tồn ({okIngredients.length})
+                      Đủ tồn ({okIngredients.length})
                     </button>
                   </div>
                 </div>
@@ -1162,16 +1191,16 @@ export function KdsOperations({
                             </td>
                             <td className="py-2.5 px-3 text-right">
                               {isZero ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-800">
-                                  🔴 Cạn kho
+                                <span className="inline-flex items-center rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                                  Cạn kho
                                 </span>
                               ) : isLow ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                                  🟠 Sắp hết
+                                <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                                  Sắp hết
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                                  🟢 Đủ tồn
+                                <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                                  Đủ tồn
                                 </span>
                               )}
                             </td>

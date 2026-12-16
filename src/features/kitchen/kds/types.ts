@@ -4,6 +4,8 @@ export type Status =
 export type Ticket = {
   id: string
   order: string
+  tableCode?: string | null
+  channel?: string
   dishId: string
   quantity: number
   note: string
@@ -125,7 +127,7 @@ export type KdsActions = {
   onTransition: (ticket: Ticket) => void | Promise<void>
 }
 export type KdsBoardProps = KdsActions & {
-  shown: KdsOrder[]
+  tickets: Ticket[]
   active: Ticket[]
   dishes: Dish[]
   now: number

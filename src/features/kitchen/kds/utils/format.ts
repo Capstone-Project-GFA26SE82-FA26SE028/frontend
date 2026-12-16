@@ -7,15 +7,19 @@ export const clock = (n: number) =>
 export function formatOrderCode(
   orderNumber: string,
   tableCode?: string | null,
+  channel?: string | null,
 ) {
+  if (tableCode?.trim()) {
+    return `Bàn ${tableCode.trim()}`
+  }
   const trimmed = orderNumber.trim()
   const short =
     (trimmed.startsWith('ORD-') || trimmed.startsWith('TR-')) &&
     trimmed.length > 12
       ? `#${trimmed.slice(-6).toUpperCase()}`
       : trimmed
-  if (tableCode?.trim()) {
-    return `Bàn ${tableCode.trim()} · ${short}`
+  if (channel === 'Takeaway') {
+    return `Mang đi · ${short}`
   }
   return short
 }
@@ -25,6 +29,16 @@ export const dateTime = (n: number) =>
     : 'Chưa có hạn sử dụng'
 export const elapsed = (start: number, now: number) =>
   `${Math.max(0, Math.floor((now - start) / 60000))} phút`
+
+export function formatMmSs(ms: number) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000))
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  const mm = String(minutes).padStart(2, '0')
+  const ss = String(seconds).padStart(2, '0')
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`
+}
 const normalize = (s: string) =>
   s
     .normalize('NFD')
@@ -34,6 +48,19 @@ const normalize = (s: string) =>
     .trim()
 export const matches = (value: string, query: string) =>
   normalize(value).includes(normalize(query))
+
+export function isTicketLate(
+  t: { status: string; isLate?: boolean; dueAt?: number; created: number },
+  now: number,
+) {
+  return (
+    !!t.isLate ||
+    (t.status !== 'Ready' &&
+      (t.dueAt
+        ? now >= t.dueAt
+        : t.status === 'Pending' && now - t.created >= 10 * 60000))
+  )
+}
 
 export type TicketTimeStatus = 'normal' | 'warning' | 'late'
 
@@ -75,45 +102,32 @@ export function getTicketTimeUrgency(
     }
   }
 
-  // Nếu đã được đánh dấu trễ giờ sẵn
-  if (ticket.isLate || isLateExplicit) {
-    const elapsedMinutes = Math.max(
-      0,
-      Math.floor((now - (ticket.started || ticket.created)) / 60000),
-    )
-    return {
-      status: 'late',
-      label: 'Trễ giờ',
-      elapsedMinutes,
-      progressPercent: 100,
-    }
-  }
-
   // Món đang nấu (Cooking)
   if (ticket.status === 'Cooking') {
     const started = ticket.started || ticket.created
-    const elapsedMinutes = Math.max(0, Math.floor((now - started) / 60000))
+    const elapsedMs = Math.max(0, now - started)
+    const elapsedMinutes = Math.floor(elapsedMs / 60000)
 
     if (ticket.estimatedMinutes && ticket.estimatedMinutes > 0) {
       const targetMs = ticket.estimatedMinutes * 60000
-      const elapsedMs = Math.max(0, now - started)
+      const remainingMs = targetMs - elapsedMs
       const percent = Math.min(100, Math.round((elapsedMs / targetMs) * 100))
 
-      if (elapsedMs >= targetMs) {
+      if (remainingMs <= 0 || ticket.isLate || isLateExplicit) {
+        const overdueMs = Math.max(0, elapsedMs - targetMs)
         return {
           status: 'late',
-          label: `Quá giờ (+${Math.round((elapsedMs - targetMs) / 60000)}p)`,
+          label: overdueMs > 0 ? `Quá giờ +${formatMmSs(overdueMs)}` : 'Quá giờ',
           elapsedMinutes,
           progressPercent: 100,
         }
       }
 
       // Đổi màu vàng cam khi gần hết thời gian (đã nấu >= 70% hoặc còn <= 2 phút)
-      if (percent >= 70 || targetMs - elapsedMs <= 2 * 60000) {
-        const remainingMin = Math.max(1, Math.ceil((targetMs - elapsedMs) / 60000))
+      if (percent >= 70 || remainingMs <= 2 * 60000) {
         return {
           status: 'warning',
-          label: `Gần hết giờ (còn ${remainingMin}p)`,
+          label: `Sắp hết · ${formatMmSs(remainingMs)}`,
           elapsedMinutes,
           progressPercent: percent,
         }
@@ -121,17 +135,17 @@ export function getTicketTimeUrgency(
 
       return {
         status: 'normal',
-        label: `Đang nấu (${elapsedMinutes}/${ticket.estimatedMinutes}p)`,
+        label: `Còn ${formatMmSs(remainingMs)}`,
         elapsedMinutes,
         progressPercent: percent,
       }
     }
 
     // Không có định mức phút: >= 10p là trễ, >= 7p là cảnh báo sắp trễ
-    if (elapsedMinutes >= 10) {
+    if (ticket.isLate || isLateExplicit || elapsedMinutes >= 10) {
       return {
         status: 'late',
-        label: `Nấu quá lâu (${elapsedMinutes}p)`,
+        label: `Nấu lâu · ${formatMmSs(elapsedMs)}`,
         elapsedMinutes,
         progressPercent: 100,
       }
@@ -139,35 +153,46 @@ export function getTicketTimeUrgency(
     if (elapsedMinutes >= 7) {
       return {
         status: 'warning',
-        label: `Gần hết giờ (${elapsedMinutes}p)`,
+        label: `Sắp quá giờ · ${formatMmSs(elapsedMs)}`,
         elapsedMinutes,
         progressPercent: 80,
       }
     }
     return {
       status: 'normal',
-      label: `Đang nấu (${elapsedMinutes}p)`,
+      label: `Đang nấu ${formatMmSs(elapsedMs)}`,
       elapsedMinutes,
       progressPercent: 40,
     }
   }
 
+  // Nếu đã được đánh dấu trễ giờ sẵn (Pending / Hold)
+  if (ticket.isLate || isLateExplicit) {
+    const elapsedMs = Math.max(0, now - ticket.created)
+    return {
+      status: 'late',
+      label: `Trễ giờ · ${formatMmSs(elapsedMs)}`,
+      elapsedMinutes: Math.floor(elapsedMs / 60000),
+      progressPercent: 100,
+    }
+  }
+
   // Món đang chờ (Pending)
-  const waitMinutes = Math.max(0, Math.floor((now - ticket.created) / 60000))
+  const waitMs = Math.max(0, now - ticket.created)
+  const waitMinutes = Math.floor(waitMs / 60000)
   if (ticket.dueAt) {
     if (now >= ticket.dueAt) {
       return {
         status: 'late',
-        label: 'Quá giờ hẹn',
+        label: `Quá giờ +${formatMmSs(now - ticket.dueAt)}`,
         elapsedMinutes: waitMinutes,
         progressPercent: 100,
       }
     }
     if (ticket.dueAt - now <= 3 * 60000) {
-      const remainingMin = Math.max(1, Math.ceil((ticket.dueAt - now) / 60000))
       return {
         status: 'warning',
-        label: `Sắp tới giờ (còn ${remainingMin}p)`,
+        label: `Sắp tới giờ · ${formatMmSs(ticket.dueAt - now)}`,
         elapsedMinutes: waitMinutes,
         progressPercent: 80,
       }
@@ -176,7 +201,7 @@ export function getTicketTimeUrgency(
     if (waitMinutes >= 10) {
       return {
         status: 'late',
-        label: `Chờ quá lâu (${waitMinutes}p)`,
+        label: `Chờ quá lâu · ${formatMmSs(waitMs)}`,
         elapsedMinutes: waitMinutes,
         progressPercent: 100,
       }
@@ -184,7 +209,7 @@ export function getTicketTimeUrgency(
     if (waitMinutes >= 7) {
       return {
         status: 'warning',
-        label: `Chờ gần 10p (${waitMinutes}p)`,
+        label: `Chờ gần 10p · ${formatMmSs(waitMs)}`,
         elapsedMinutes: waitMinutes,
         progressPercent: 75,
       }
@@ -193,7 +218,7 @@ export function getTicketTimeUrgency(
 
   return {
     status: 'normal',
-    label: `Chờ nấu (${waitMinutes}p)`,
+    label: `Chờ nấu · ${formatMmSs(waitMs)}`,
     elapsedMinutes: waitMinutes,
     progressPercent: 20,
   }

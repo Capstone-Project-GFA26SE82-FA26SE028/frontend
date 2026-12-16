@@ -253,16 +253,16 @@ export function RecipeModal({
                           </td>
                           <td className="py-2.5 px-3 text-right">
                             {ing.isZeroStock ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-extrabold text-rose-800">
-                                🔴 Hết hàng
+                              <span className="inline-flex items-center rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                                Hết hàng
                               </span>
                             ) : ing.isLowStock ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                                🟠 Sắp hết {ing.portionsLeft !== null ? `(~${ing.portionsLeft}p)` : ''}
+                              <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                                Sắp hết {ing.portionsLeft !== null ? `(~${ing.portionsLeft}p)` : ''}
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                                🟢 Đủ tồn {ing.portionsLeft !== null ? `(~${ing.portionsLeft} phần)` : ''}
+                              <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                                Đủ tồn {ing.portionsLeft !== null ? `(~${ing.portionsLeft} phần)` : ''}
                               </span>
                             )}
                           </td>

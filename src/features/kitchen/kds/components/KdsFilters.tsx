@@ -1,19 +1,18 @@
 import { useState } from 'react'
 import { Icon } from '../../../../components/Icon/Icon'
 import { kdsColumns } from '../constants'
-import type { Ticket, Status, KdsOrder } from '../types'
+import type { Ticket, Status } from '../types'
 
 type Props = {
   query: string
   setQuery: (value: string) => void
   filter: string
   setFilter: (value: string) => void
-  sort: string
-  setSort: (value: string) => void
+  sort: 'Priority' | 'By arrival time'
+  setSort: (value: 'Priority' | 'By arrival time') => void
   active: Ticket[]
   activeColumn?: 'all' | Status
   setActiveColumn?: (col: 'all' | Status) => void
-  orders?: KdsOrder[]
 }
 
 export function KdsFilters({
@@ -26,28 +25,23 @@ export function KdsFilters({
   active,
   activeColumn = 'all',
   setActiveColumn,
-  orders = [],
 }: Props) {
   const [searchOpen, setSearchOpen] = useState(false)
-  const totalOrders = orders.length || new Set(active.map((t) => t.order)).size
+  const totalTickets = active.length
   const showSearchInput = searchOpen || query.trim().length > 0
 
   const handleSelectColumn = (col: 'all' | Status) => {
     setActiveColumn?.(col)
-    if (col !== 'all') {
-      const el = document.getElementById(`kds-column-${col}`)
-      el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
-    }
   }
 
   return (
     <div className="mb-3 space-y-2">
-      {/* 1. THANH ĐIỀU HƯỚNG CỘT CHUẨN TOUCH */}
+      {/* 1. THANH LỌC TRẠNG THÁI MÓN CHUẨN TOUCH */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           className="flex flex-1 items-center gap-2 overflow-x-auto rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-xs"
           role="tablist"
-          aria-label="Thanh điều hướng các ô trạng thái bếp"
+          aria-label="Lọc theo trạng thái món bếp"
         >
           <button
             type="button"
@@ -69,22 +63,22 @@ export function KdsFilters({
                   : 'bg-slate-200 text-slate-800'
               }`}
             >
-              {totalOrders}
+              {totalTickets}
             </span>
           </button>
 
           {kdsColumns.map((c) => {
-            const count = orders.filter((o) => o.status === c.status).length
+            const count = active.filter((t) => t.status === c.status).length
             const isSelected = activeColumn === c.status
             const toneBadge = {
-              waiting: isSelected ? 'bg-amber-600 text-white' : 'bg-amber-100 text-amber-900',
+              waiting: isSelected ? 'bg-slate-700 text-white' : 'bg-slate-200/80 text-slate-800',
               cooking: isSelected ? 'bg-sky-600 text-white' : 'bg-sky-100 text-sky-900',
               ready: isSelected ? 'bg-emerald-600 text-white' : 'bg-emerald-100 text-emerald-900',
               hold: isSelected ? 'bg-violet-600 text-white' : 'bg-violet-100 text-violet-900',
             }[c.tone]
 
             const activeBorder = {
-              waiting: 'ring-2 ring-amber-500 bg-amber-50 text-amber-950',
+              waiting: 'ring-2 ring-slate-600 bg-slate-100 text-slate-900',
               cooking: 'ring-2 ring-sky-500 bg-sky-50 text-sky-950',
               ready: 'ring-2 ring-emerald-500 bg-emerald-50 text-emerald-950',
               hold: 'ring-2 ring-violet-500 bg-violet-50 text-violet-950',
@@ -145,18 +139,18 @@ export function KdsFilters({
           <button
             type="button"
             aria-label="Đổi thứ tự sắp xếp đơn bếp"
-            aria-pressed={sort === 'VIP first'}
+            aria-pressed={sort === 'Priority'}
             onClick={() =>
-              setSort(sort === 'VIP first' ? 'By arrival time' : 'VIP first')
+              setSort(sort === 'Priority' ? 'By arrival time' : 'Priority')
             }
             className={`flex min-h-11 items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-sm font-bold transition-all active:scale-95 ${
-              sort === 'VIP first'
+              sort === 'Priority'
                 ? 'border-amber-300 bg-amber-50 text-amber-900'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             }`}
           >
             <Icon name="crown" size={15} />
-            <span>{sort === 'VIP first' ? 'VIP trước' : 'Theo giờ'}</span>
+            <span>{sort === 'Priority' ? 'Ưu tiên' : 'Theo giờ'}</span>
           </button>
 
           <button
