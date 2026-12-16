@@ -74,11 +74,24 @@ export function KdsDishDetailModal({
           </strong>
         </div>
 
-        <p className="text-sm text-slate-500">
-          Nhận lúc {clock(ticket.created)}
-          {ticket.started && ` · Bắt đầu ${clock(ticket.started)}`}
-          {ticket.finished && ` · Hoàn thành ${clock(ticket.finished)}`}
-        </p>
+        <dl aria-label="Các mốc thời gian" className="divide-y divide-slate-200 rounded-xl bg-slate-50 px-3 text-sm">
+          <div className="flex justify-between gap-3 py-2">
+            <dt className="text-slate-600">Nhận món</dt>
+            <dd className="font-semibold tabular-nums text-slate-900">{clock(ticket.created)}</dd>
+          </div>
+          {ticket.started !== undefined && (
+            <div className="flex justify-between gap-3 py-2">
+              <dt className="text-slate-600">Bắt đầu nấu</dt>
+              <dd className="font-semibold tabular-nums text-slate-900">{clock(ticket.started)}</dd>
+            </div>
+          )}
+          {ticket.finished !== undefined && (
+            <div className="flex justify-between gap-3 py-2">
+              <dt className="text-slate-600">Hoàn thành</dt>
+              <dd className="font-semibold tabular-nums text-slate-900">{clock(ticket.finished)}</dd>
+            </div>
+          )}
+        </dl>
 
         {onPriority && (
           <div className="border-t border-slate-100 pt-4">
