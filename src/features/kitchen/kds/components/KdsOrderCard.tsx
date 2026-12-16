@@ -41,7 +41,9 @@ export function KdsOrderCard({
     !isAnyLate && lineUrgencies.some((u) => u.status === 'warning')
 
   // Định dạng mã đơn ngắn gọn, tránh tràn lề thẻ bếp
+  const tableCode = order.lines.find((line) => line.tableCode)?.tableCode
   const orderDisplay = formatOrderCode(order.id)
+  const destination = tableCode ? `Bàn ${tableCode}` : order.lines.some((line) => line.channel === 'Takeaway') ? 'Mang đi' : null
 
   // Đếm tiến độ món của cả đơn hàng
   const totalInOrder = active.filter((t) => t.order === order.id).length
@@ -52,7 +54,7 @@ export function KdsOrderCard({
   return (
     <article
       key={order.id}
-      className={`min-w-0 rounded-2xl border bg-white p-4 shadow-xs transition-all ${
+      className={`min-w-0 rounded-xl border bg-white px-3 py-2.5 shadow-xs ${
         isAnyLate
           ? 'border-t-4 border-t-rose-500 border-slate-200/90'
           : isAnyWarning
@@ -62,8 +64,11 @@ export function KdsOrderCard({
       aria-label={`Đơn ${column.title}, ${order.lines.length} dòng món`}
     >
       {/* Header vé đơn hàng tối giản, dễ đọc từ xa */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {destination && (
+            <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">{destination}</span>
+          )}
           <span
             className="truncate text-base font-black tracking-tight text-slate-900"
             title={`Mã đơn: ${order.id}`}
@@ -86,7 +91,7 @@ export function KdsOrderCard({
           )}
 
           {/* Badge Thời gian trôi qua */}
-          {isAnyLate ? (
+          {column.status === 'Ready' ? null : isAnyLate ? (
             <span className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-extrabold text-rose-700 whitespace-nowrap">
               <Icon name="clock" size={13} className="text-rose-600" />
               {elapsed(order.created, now)}
@@ -114,9 +119,7 @@ export function KdsOrderCard({
               key={ticket.id}
               ticket={ticket}
               dish={dish}
-              column={column}
               now={now}
-              late={late}
               onSelect={onSelect}
               onRecipe={onRecipe}
               onTransition={onTransition}

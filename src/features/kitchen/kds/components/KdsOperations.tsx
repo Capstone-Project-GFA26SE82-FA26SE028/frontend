@@ -13,8 +13,9 @@ type KdsOperationsProps = {
   now?: number
   focus?: boolean
   onToggleFocus?: () => void
-  area?: string
   lateCount?: number
+  showLateOnly?: boolean
+  onToggleLate?: () => void
 }
 
 export function KdsOperations({
@@ -22,6 +23,8 @@ export function KdsOperations({
   focus,
   onToggleFocus,
   lateCount = 0,
+  showLateOnly = false,
+  onToggleLate,
 }: KdsOperationsProps = {}) {
   const { tasks, items, batches, run, pending, stationId } = useKds()
   const [showBatchModal, setShowBatchModal] = useState(false)
@@ -171,10 +174,10 @@ export function KdsOperations({
     <>
       {/* Quick Action Toolbar - Tối giản cho màn hình cảm ứng */}
       <section
-        aria-label="Điều phối bếp tiện gọn"
-        className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-3 py-2 shadow-2xs"
+        aria-label="Công cụ điều phối bếp"
+        className="mb-2 flex items-center justify-between gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xs"
       >
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {/* Đồng hồ và Trạng thái hàng chờ */}
           {now !== undefined && (
             <div className="flex items-center gap-2 border-r border-slate-200 pr-2.5">
@@ -183,11 +186,16 @@ export function KdsOperations({
                 {clock(now)}
               </span>
 
-              {lateCount > 0 ? (
-                <span className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-rose-100 px-3 text-xs font-extrabold text-rose-800 sm:text-sm">
-                  <span className="size-2 rounded-full bg-rose-600 animate-pulse" />
-                  {lateCount} trễ
-                </span>
+              {lateCount > 0 || showLateOnly ? (
+                <button
+                  type="button"
+                  onClick={onToggleLate}
+                  aria-pressed={showLateOnly}
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold focus-visible:outline-2 focus-visible:outline-rose-700 sm:text-sm ${showLateOnly ? 'bg-rose-800 text-white' : 'bg-rose-100 text-rose-900 hover:bg-rose-200'}`}
+                >
+                  <span className="size-2 rounded-full bg-rose-600" />
+                  {lateCount} món trễ
+                </button>
               ) : (
                 <span className="hidden sm:inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-50 px-3 text-xs font-bold text-emerald-800">
                   <span className="size-2 rounded-full bg-emerald-600" />
@@ -216,7 +224,7 @@ export function KdsOperations({
                   : 'text-slate-600'
               }
             />
-            <span>Báo hết & Kho</span>
+            <span>Món hết & kho</span>
             {outOfStockCount > 0 && (
               <span className="flex items-center justify-center rounded-full bg-rose-600 px-2 py-0.5 text-xs font-extrabold text-white">
                 {outOfStockCount}
@@ -240,7 +248,7 @@ export function KdsOperations({
             }`}
           >
             <Icon name="grid" size={17} className="text-emerald-700" />
-            <span>Gom mẻ</span>
+            <span>Nấu theo mẻ</span>
             {batches.length > 0 && (
               <span className="flex size-5 items-center justify-center rounded-full bg-emerald-700 text-xs font-extrabold text-white">
                 {batches.length}
@@ -294,7 +302,7 @@ export function KdsOperations({
         </div>
 
         {/* Khối bên phải: Nút Toàn màn hình lớn cho tablet/touch */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           {onToggleFocus && (
             <button
               type="button"

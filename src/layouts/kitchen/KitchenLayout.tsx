@@ -16,11 +16,11 @@ export function KitchenLayout() {
 }
 
 function KitchenWorkspace() {
-  const { state, pending, loading, errors, dismissFeedback, stations } =
+  const { state, pending, loading, errors, dismissFeedback } =
     useKds()
   useEffect(() => {
     const old = document.title
-    document.title = 'DineLink · Kitchen display'
+    document.title = 'DineLink · Màn hình bếp'
     return () => {
       document.title = old
     }
@@ -31,7 +31,7 @@ function KitchenWorkspace() {
     return () => clearTimeout(timer)
   }, [state.feedback, dismissFeedback])
   return (
-    <div lang="vi" className="h-dvh flex flex-col overflow-hidden bg-[#f2f8fa] text-[#253754]">
+    <div lang="vi" className="flex h-dvh flex-col overflow-hidden bg-slate-100 text-slate-900">
       <a
         href="#kitchen-main"
         className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-white focus:p-4"
@@ -41,7 +41,7 @@ function KitchenWorkspace() {
       <KdsWorkspaceHeader />
       <main
         id="kitchen-main"
-        className="mx-auto flex w-full max-w-[1920px] flex-1 min-h-0 flex-col overflow-hidden px-2.5 py-1.5 sm:px-4 sm:py-2"
+        className="mx-auto flex w-full max-w-[1920px] flex-1 min-h-0 flex-col overflow-hidden px-2 py-1.5 sm:px-4 sm:py-2"
       >
         {(loading || pending) && (
           <p role="status" className="mb-1 text-xs text-emerald-800">
@@ -57,11 +57,6 @@ function KitchenWorkspace() {
               <p key={error}>{error}</p>
             ))}
           </div>
-        )}
-        {!loading && !errors.length && !stations.length && (
-          <p role="status" className="mb-2 text-xs">
-            Chưa có trạm bếp đang hoạt động.
-          </p>
         )}
         <fieldset
           className="flex flex-1 min-h-0 flex-col overflow-hidden min-w-0"

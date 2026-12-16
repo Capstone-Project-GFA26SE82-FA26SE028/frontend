@@ -36,7 +36,7 @@ export function KdsWorkspaceHeader() {
   }, [accountOpen])
 
   return (
-    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-slate-100 bg-white px-3 py-2 sm:gap-3 sm:px-5 lg:h-[68px] lg:flex-nowrap lg:py-0">
+    <header className="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-x-2 border-b border-slate-200 bg-white px-2 py-1.5 sm:gap-x-3 sm:px-5">
       <Link
         to="/kitchen"
         aria-label="DineLink - Bếp"
@@ -62,7 +62,7 @@ export function KdsWorkspaceHeader() {
           )}
         </div>
       </div>
-      <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
+      <div className={`ml-auto flex items-center justify-end gap-1 sm:gap-2 ${stations.length > 1 ? 'w-full sm:w-auto' : ''}`}>
         {stations.length > 1 && (
           <select
             aria-label="Trạm bếp"

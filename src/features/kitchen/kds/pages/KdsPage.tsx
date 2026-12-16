@@ -28,8 +28,12 @@ export function KdsPage() {
           now={m.now}
           focus={m.focus}
           onToggleFocus={() => m.setFocus((value) => !value)}
-          area={m.state.area}
           lateCount={lateCount}
+          showLateOnly={m.filter === 'Long wait'}
+          onToggleLate={() => {
+            if (m.filter !== 'Long wait') m.setActiveColumn('all')
+            m.setFilter(m.filter === 'Long wait' ? 'All' : 'Long wait')
+          }}
         />
       </div>
 
@@ -42,7 +46,7 @@ export function KdsPage() {
           setFilter={m.setFilter}
           sort={m.sort}
           setSort={m.setSort}
-          active={m.active}
+          lateCount={lateCount}
           activeColumn={m.activeColumn}
           setActiveColumn={m.setActiveColumn}
           orders={m.orders}

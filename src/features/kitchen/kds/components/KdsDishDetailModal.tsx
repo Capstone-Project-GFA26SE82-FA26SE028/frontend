@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Icon } from '../../../../components/Icon/Icon'
 import { Modal } from '../../../../components/Modal/Modal'
 import { kdsPriorityPresets, kdsRemakePresets } from '../constants'
-import { clock } from '../utils/format'
+import { clock, formatOrderCode } from '../utils/format'
 import { KdsNoteBox } from './KdsNoteBox'
 import type { Ticket, Dish } from '../types'
 
@@ -31,29 +31,24 @@ export function KdsDishDetailModal({
   return (
     <Modal title="Chi tiết món" onClose={onClose}>
       <div className="space-y-4 p-5 sm:p-6">
-        <button
-          type="button"
-          className="relative block w-full overflow-hidden rounded-2xl border border-slate-200 active:scale-[0.99] transition-transform"
-          aria-label={`Xem công thức ${dish.name}`}
-          onClick={() => {
-            onClose()
-            onRecipe(dish.id)
-          }}
-        >
-          <img
-            src={dish.image}
-            alt={dish.name}
-            className="h-44 w-full object-cover"
-          />
-          <span className="flex min-h-11 items-center justify-center gap-2 bg-emerald-50 text-sm font-bold text-emerald-800">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-slate-600">{formatOrderCode(ticket.order, ticket.tableCode)}</p>
+            <h3 className="break-words text-xl font-extrabold text-slate-900">×{ticket.quantity} · {dish.name}</h3>
+          </div>
+          <button
+            type="button"
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-bold text-emerald-900 hover:bg-emerald-100"
+            aria-label={`Xem công thức ${dish.name}`}
+            onClick={() => {
+              onClose()
+              onRecipe(dish.id)
+            }}
+          >
             <Icon name="receipt" size={16} />
-            Chạm để mở công thức chế biến
-          </span>
-        </button>
-
-        <h3 className="text-xl font-extrabold text-slate-900">
-          ×{ticket.quantity} · {dish.name}
-        </h3>
+            Công thức
+          </button>
+        </div>
 
         <KdsNoteBox note={ticket.note} fallback="Không có ghi chú" />
 

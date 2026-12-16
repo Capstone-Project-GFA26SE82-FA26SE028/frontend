@@ -57,13 +57,13 @@ export function KdsColumn({
   return (
     <section
       id={`kds-column-${column.status}`}
-      className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border shadow-xs transition-all ${tone.column}`}
+      className={`flex h-full min-h-0 min-w-0 snap-start flex-col overflow-hidden rounded-2xl border shadow-xs ${tone.column}`}
       data-status={column.status}
       key={column.status}
       aria-label={column.title}
     >
       {/* Column Header */}
-      <div className={`px-4 py-3.5 text-white shrink-0 ${tone.header}`}>
+      <div className={`shrink-0 px-3 py-2.5 text-white ${tone.header}`}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span className="flex size-8 items-center justify-center rounded-xl bg-white/20 text-white shadow-xs">
@@ -78,7 +78,7 @@ export function KdsColumn({
               </span>
             )}
             <span className="flex min-w-8 items-center justify-center rounded-xl bg-white/25 px-2.5 py-0.5 text-base font-black text-white shadow-xs">
-              {items.length}
+                <span className="sr-only">Số đơn </span>{items.length}
             </span>
           </div>
         </div>
@@ -89,6 +89,9 @@ export function KdsColumn({
         className={`flex min-h-0 flex-1 flex-col gap-3 p-3 overflow-y-auto ${
           hideScrollbar ? 'cursor-grab select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : ''
         }`}
+        tabIndex={0}
+        role="region"
+        aria-label={`Danh sách ${column.title.toLowerCase()}`}
         onPointerDown={startDrag}
         onPointerMove={moveDrag}
         onPointerLeave={() => {

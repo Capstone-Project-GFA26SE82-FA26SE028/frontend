@@ -41,7 +41,7 @@ export const kdsRemakePresets = [
 export const kdsToneStyles = {
   waiting: {
     column: 'border-amber-200/80 bg-amber-50/40',
-    header: 'bg-gradient-to-r from-amber-600 to-amber-700 text-white shadow-sm',
+    header: 'bg-amber-800 text-white',
     badge: 'bg-amber-100/80 text-amber-900 border border-amber-200/60',
     card: 'border-t-amber-500',
     dot: 'bg-amber-500',
@@ -49,7 +49,7 @@ export const kdsToneStyles = {
   },
   cooking: {
     column: 'border-sky-200/80 bg-sky-50/40',
-    header: 'bg-gradient-to-r from-sky-600 to-sky-700 text-white shadow-sm',
+    header: 'bg-sky-800 text-white',
     badge: 'bg-sky-100/80 text-sky-900 border border-sky-200/60',
     card: 'border-t-sky-500',
     dot: 'bg-sky-500',
@@ -57,7 +57,7 @@ export const kdsToneStyles = {
   },
   ready: {
     column: 'border-emerald-200/80 bg-emerald-50/40',
-    header: 'bg-gradient-to-r from-emerald-600 to-emerald-700 text-white shadow-sm',
+    header: 'bg-emerald-800 text-white',
     badge: 'bg-emerald-100/80 text-emerald-900 border border-emerald-200/60',
     card: 'border-t-emerald-500',
     dot: 'bg-emerald-500',
@@ -65,7 +65,7 @@ export const kdsToneStyles = {
   },
   hold: {
     column: 'border-violet-200/80 bg-violet-50/40',
-    header: 'bg-gradient-to-r from-violet-600 to-violet-700 text-white shadow-sm',
+    header: 'bg-violet-800 text-white',
     badge: 'bg-violet-100/80 text-violet-900 border border-violet-200/60',
     card: 'border-t-violet-500',
     dot: 'bg-violet-500',

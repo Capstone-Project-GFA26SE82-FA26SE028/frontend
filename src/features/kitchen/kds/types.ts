@@ -4,6 +4,8 @@ export type Status =
 export type Ticket = {
   id: string
   order: string
+  tableCode?: string | null
+  channel?: string
   dishId: string
   quantity: number
   note: string
