@@ -111,7 +111,7 @@ export function KdsOrderCard({
       </div>
 
       {/* Danh sách từng dòng món */}
-      <div className="divide-y divide-dashed divide-slate-100">
+      <div className="mt-2 space-y-2">
         {order.lines.map((ticket) => {
           const dish = dishes.find((item) => item.id === ticket.dishId)
           return dish ? (

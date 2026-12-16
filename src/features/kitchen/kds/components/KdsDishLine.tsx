@@ -14,6 +14,7 @@ export function KdsDishLine({ ticket, dish, now, onSelect, onRecipe, onTransitio
   const cooking = ticket.status === 'Cooking'
   const canTransition = cooking || ticket.status === 'Pending'
   const action = cooking ? 'Báo đã xong' : 'Bắt đầu nấu'
+  const hasDishImage = dish.image && dish.image !== '/images/menu-placeholder.svg'
   const timingStyle = {
     normal: 'bg-slate-100 text-slate-700',
     warning: 'bg-amber-100 text-amber-900',
@@ -26,7 +27,24 @@ export function KdsDishLine({ ticket, dish, now, onSelect, onRecipe, onTransitio
   }[urgency.status]
 
   return (
-    <div data-ticket-id={ticket.id} className="space-y-2 py-3 last:pb-0">
+    <div
+      data-ticket-id={ticket.id}
+      className="relative isolate space-y-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3"
+    >
+      {hasDishImage && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+          <img
+            key={dish.image}
+            src={dish.image}
+            alt=""
+            draggable={false}
+            loading="lazy"
+            onError={(event) => { event.currentTarget.hidden = true }}
+            className="absolute inset-0 size-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-linear-to-r from-white via-white/90 to-white/40" />
+        </div>
+      )}
       <div className="flex items-start gap-2.5">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-900 text-lg font-black tabular-nums text-white">
           ×{ticket.quantity}
@@ -50,12 +68,9 @@ export function KdsDishLine({ ticket, dish, now, onSelect, onRecipe, onTransitio
           aria-label={`Xem công thức ${dish.name}`}
           title="Công thức"
           onClick={() => onRecipe(dish.id)}
-          className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-emerald-700"
+          className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-emerald-700"
         >
-          {dish.image && dish.image !== '/images/menu-placeholder.svg' && (
-            <img src={dish.image} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
-          )}
-          <span className="relative rounded-md bg-white p-1"><Icon name="receipt" size={15} /></span>
+          <Icon name="receipt" size={17} />
         </button>
       </div>
 
@@ -84,7 +99,7 @@ export function KdsDishLine({ ticket, dish, now, onSelect, onRecipe, onTransitio
             {action}
           </button>
         ) : (
-          <span className="flex-1 text-sm font-semibold text-slate-700">
+          <span className="flex-1 text-sm font-bold text-slate-900">
             {ticket.status === 'Ready' ? 'Chờ phục vụ' : 'Chờ lệnh lên món'}
           </span>
         )}
@@ -94,7 +109,7 @@ export function KdsDishLine({ ticket, dish, now, onSelect, onRecipe, onTransitio
           aria-label={`Chi tiết ${dish.name}`}
           title="Chi tiết món"
           onClick={() => onSelect(ticket.id)}
-          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-2 text-xs font-bold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-emerald-700"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-emerald-700"
         >
           <Icon name="settings" size={16} />
           Chi tiết
