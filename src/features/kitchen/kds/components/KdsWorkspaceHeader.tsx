@@ -159,6 +159,13 @@ export function KdsWorkspaceHeader({
                     </p>
                   </div>
                   <div className="p-2">
+                    <Link
+                      to="/kitchen/profile"
+                      onClick={() => setAccountOpen(false)}
+                      className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50"
+                    >
+                      Hồ sơ cá nhân
+                    </Link>
                     <LogoutButton />
                   </div>
                 </div>

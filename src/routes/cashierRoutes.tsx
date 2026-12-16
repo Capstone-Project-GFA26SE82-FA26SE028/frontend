@@ -1,3 +1,4 @@
+import { ProfilePage } from '../features/profile/pages/ProfilePage'
 import { CashierLayout } from '../layouts/cashier/CashierLayout'
 import { CashShiftPage } from '../features/cashier/shifts/pages/CashShiftPage'
 import { CashMovementsPage } from '../features/cashier/cash-movements/pages/CashMovementsPage'
@@ -17,6 +18,7 @@ export const cashierRoute = {
     { path: 'reservations', element: <CashierReservationsPage /> },
     { path: 'cash-movements', element: <CashMovementsPage /> },
     { path: 'shift-reports', element: <ShiftReportsPage /> },
+    { path: 'profile', element: <ProfilePage /> },
     { path: 'loyalty', element: <CashierLoyaltyPage /> },
   ],
 }
