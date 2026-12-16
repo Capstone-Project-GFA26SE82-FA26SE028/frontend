@@ -1,3 +1,4 @@
+import { useRef, type PointerEvent } from 'react'
 import { kdsToneStyles } from '../constants'
 import { Icon } from '../../../../components/Icon/Icon'
 import { KdsOrderCard } from './KdsOrderCard'
@@ -20,11 +21,38 @@ export function KdsColumn({
   onRecipe,
   onTransition,
 }: Props) {
+  const drag = useRef<{ pointerId: number; lastY: number; direction: 1 | -1 | null } | null>(null)
+  const hideScrollbar = column.status === 'Ready'
   const tone = kdsToneStyles[column.tone]
   const totalPortions = items.reduce(
     (n, order) => n + order.lines.reduce((sum, t) => sum + t.quantity, 0),
     0,
   )
+
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    drag.current = null
+    const list = event.currentTarget
+    if (!hideScrollbar || event.pointerType !== 'mouse' || event.button !== 0 || list.scrollHeight <= list.clientHeight) return
+
+    drag.current = { pointerId: event.pointerId, lastY: event.clientY, direction: null }
+  }
+
+  function moveDrag(event: PointerEvent<HTMLDivElement>) {
+    const current = drag.current
+    if (!current || current.pointerId !== event.pointerId || !(event.buttons & 1)) return
+
+    const distance = event.clientY - current.lastY
+    const list = event.currentTarget
+    if (current.direction === null) {
+      if (Math.abs(distance) < 5) return
+      // At the top, pulling down also advances the list.
+      current.direction = list.scrollTop === 0 && distance > 0 ? 1 : -1
+      list.setPointerCapture(event.pointerId)
+    }
+
+    list.scrollTop += distance * current.direction
+    current.lastY = event.clientY
+  }
 
   return (
     <section
@@ -59,8 +87,22 @@ export function KdsColumn({
       {/* Tickets List - Cuộn độc lập bên trong mỗi ô */}
       <div
         className={`flex min-h-0 flex-1 flex-col gap-3 p-3 overflow-y-auto ${
-          column.status === 'Ready' ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : ''
+          hideScrollbar ? 'cursor-grab select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : ''
         }`}
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerLeave={() => {
+          if (drag.current?.direction == null) drag.current = null
+        }}
+        onPointerCancel={() => { drag.current = null }}
+        onDragStart={hideScrollbar ? (event) => event.preventDefault() : undefined}
+        onClickCapture={(event) => {
+          if (drag.current?.direction && event.detail > 0) {
+            event.preventDefault()
+            event.stopPropagation()
+            drag.current = null
+          }
+        }}
       >
         {items.map((order) => (
           <KdsOrderCard
