@@ -1,11 +1,12 @@
 import { NotificationBell } from '../../features/notifications/components/NotificationBell'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom'
 import { BrandLogo } from '../../components/BrandLogo/BrandLogo'
 import { useAppSelector } from '../../app/hooks'
 import { LogoutButton } from '../../features/auth/components/LogoutButton'
 import { CashierToolbar } from './CashierToolbar'
 
 export function CashierLayout() {
+  const isProfile = useMatch('/cashier/profile')
   const user = useAppSelector((state) => state.auth.session?.user)
   return (
     <div
@@ -26,6 +27,13 @@ export function CashierLayout() {
               {user?.fullName || user?.userName}
             </summary>
             <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border bg-white p-2 shadow-lg">
+              <Link
+                to="/cashier/profile"
+                onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}
+                className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50"
+              >
+                Hồ sơ cá nhân
+              </Link>
               <LogoutButton compact />
             </div>
           </details>
@@ -81,7 +89,13 @@ export function CashierLayout() {
         <CashierToolbar />
       </nav>
       <main className="flex min-h-0 flex-1 items-center-safe justify-center p-3 sm:p-4 lg:overflow-y-auto lg:overscroll-contain">
-        <Outlet />
+        {isProfile ? (
+          <div className="w-full max-w-4xl self-start py-3">
+            <Outlet />
+          </div>
+        ) : (
+          <Outlet />
+        )}
       </main>
     </div>
   )
