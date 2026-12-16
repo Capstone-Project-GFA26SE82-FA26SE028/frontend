@@ -10,8 +10,10 @@ const actionClass = 'min-h-10 rounded-xl px-3 text-sm font-semibold text-emerald
 export function NotificationsPanel({
   model,
   role,
+  onClose,
 }: {
   role?: string
+  onClose: () => void
   model: ReturnType<typeof useNotifications>
 }) {
   const { unread, list, markRead, selectedId } = model
@@ -26,7 +28,7 @@ export function NotificationsPanel({
         </p>
       )}
       {selectedId ? (
-        <NotificationDetail model={model} actionClass={actionClass} />
+        <NotificationDetail model={model} actionClass={actionClass} onOpenOrder={role === 'customer' ? onClose : undefined} />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">

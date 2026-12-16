@@ -99,10 +99,10 @@ function TakeawayMenu({ restaurantId }: { restaurantId: string }) {
         )}
       </main>
       {m.restaurant.isSuccess && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-[#faf9f6]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Link
             to={'/restaurants/' + restaurantId + '/cart'}
-            className="mx-auto flex min-h-12 max-w-lg items-center justify-between gap-3 rounded-2xl bg-brand px-5 py-3 text-sm font-semibold text-white"
+            className="pointer-events-auto mx-auto flex min-h-12 max-w-lg items-center justify-between gap-3 rounded-2xl bg-brand px-5 py-3 text-sm font-semibold text-white"
           >
             <span className="flex items-center gap-2">
               <Icon name="bag" size={18} />
