@@ -4,6 +4,7 @@ import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { toast } from 'react-toastify'
 import { useAppSelector } from '../../../app/hooks'
 import { store } from '../../../app/store'
+import { setHubConnected } from '../../../lib/realtimeStatus'
 import type {
   MenuRealtimeEvent,
   NotificationRealtimeEvent,
@@ -60,6 +61,7 @@ export function useNotificationRealtime() {
     if (!userId || !hasToken) return
 
     let disposed = false
+    let retryTimer: number | undefined
     const key = ['notifications', userId]
 
     const connection = new HubConnectionBuilder()
@@ -85,6 +87,34 @@ export function useNotificationRealtime() {
         toastId: `notif-${payload.notificationId}`,
       })
     })
+
+    connection.on('NotificationsUpdated', () => {
+      if (disposed) return
+      void queryClient.invalidateQueries({ queryKey: key })
+    })
+
+    connection.on('UserProfileUpdated', () => {
+      if (disposed) return
+      void queryClient.invalidateQueries({ queryKey: ['profile', userId] })
+    })
+
+    connection.on(
+      'TakeawayCartUpdated',
+      (payload?: { restaurantId?: string | null }) => {
+        if (disposed) return
+        const normalizedRestaurant = payload?.restaurantId?.toLowerCase()
+        if (normalizedRestaurant) {
+          void queryClient.invalidateQueries({
+            predicate: (query) =>
+              query.queryKey[0] === 'takeaway-cart' &&
+              String(query.queryKey[1] ?? '').toLowerCase() === userId.toLowerCase() &&
+              String(query.queryKey[2] ?? '').toLowerCase() === normalizedRestaurant,
+          })
+          return
+        }
+        void queryClient.invalidateQueries({ queryKey: ['takeaway-cart', userId] })
+      },
+    )
 
     connection.on('TakeawayOrderUpdated', (payload: TakeawayOrderRealtimeEvent) => {
       if (
@@ -148,6 +178,15 @@ export function useNotificationRealtime() {
       }
     })
 
+    if (roleId === 'admin') {
+      connection.on('RolesUpdated', () => {
+        if (disposed) return
+        void queryClient.invalidateQueries({ queryKey: ['roles'] })
+        void queryClient.invalidateQueries({ queryKey: ['user-roles'] })
+        void queryClient.invalidateQueries({ queryKey: ['users'] })
+      })
+    }
+
     if (roleId === 'platform_admin') {
       const invalidatePlatformLogs = () => {
         void queryClient.invalidateQueries({ queryKey: ['activity-logs'] })
@@ -164,6 +203,8 @@ export function useNotificationRealtime() {
         if (payload.scope === 'users') {
           void queryClient.invalidateQueries({ queryKey: ['users'] })
           void queryClient.invalidateQueries({ queryKey: ['restaurants', 'staff'] })
+          void queryClient.invalidateQueries({ queryKey: ['staff-account-search'] })
+          void queryClient.invalidateQueries({ queryKey: ['sessions'] })
           invalidatePlatformLogs()
           return
         }
@@ -176,6 +217,7 @@ export function useNotificationRealtime() {
         }
         if (payload.scope === 'registrations') {
           void queryClient.invalidateQueries({ queryKey: ['restaurant-registrations'] })
+          void queryClient.invalidateQueries({ queryKey: ['registration-documents'] })
           void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
           void queryClient.invalidateQueries({ queryKey: ['users'] })
           invalidatePlatformLogs()
@@ -189,14 +231,29 @@ export function useNotificationRealtime() {
         if (payload.scope === 'restaurants') {
           void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
           invalidatePlatformLogs()
+          return
+        }
+        if (payload.scope === 'roles') {
+          void queryClient.invalidateQueries({ queryKey: ['roles'] })
+          void queryClient.invalidateQueries({ queryKey: ['user-roles'] })
+          void queryClient.invalidateQueries({ queryKey: ['session-roles'] })
+          void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+          void queryClient.invalidateQueries({ queryKey: ['users'] })
+          invalidatePlatformLogs()
         }
       })
     }
 
+    connection.onreconnecting(() => {
+      if (!disposed) setHubConnected('notifications', false)
+    })
+
     connection.onreconnected(() => {
       if (disposed) return
+      setHubConnected('notifications', true)
       attachNotificationMenuConnection(connection)
       void queryClient.invalidateQueries({ queryKey: key })
+      void queryClient.invalidateQueries({ queryKey: ['profile', userId] })
       invalidateTakeawayQueries(queryClient, userId)
       void queryClient.invalidateQueries({ queryKey: ['my-reservations', userId] })
       void queryClient.invalidateQueries({ queryKey: ['takeaway-menu', userId] })
@@ -204,30 +261,51 @@ export function useNotificationRealtime() {
       void queryClient.invalidateQueries({ queryKey: ['takeaway-cart', userId] })
       void queryClient.invalidateQueries({ queryKey: ['online-restaurants'] })
       void queryClient.invalidateQueries({ queryKey: ['online-restaurant'] })
+      void queryClient.invalidateQueries({ queryKey: ['public-reservation-restaurants'] })
+      if (roleId === 'admin') {
+        void queryClient.invalidateQueries({ queryKey: ['roles'] })
+        void queryClient.invalidateQueries({ queryKey: ['user-roles'] })
+      }
       if (roleId === 'platform_admin') {
         void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+        void queryClient.invalidateQueries({ queryKey: ['session-roles'] })
         void queryClient.invalidateQueries({ queryKey: ['users'] })
+        void queryClient.invalidateQueries({ queryKey: ['user-roles'] })
+        void queryClient.invalidateQueries({ queryKey: ['staff-account-search'] })
+        void queryClient.invalidateQueries({ queryKey: ['roles'] })
         void queryClient.invalidateQueries({ queryKey: ['staff-transfer'] })
         void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
         void queryClient.invalidateQueries({ queryKey: ['restaurant-registrations'] })
+        void queryClient.invalidateQueries({ queryKey: ['registration-documents'] })
         void queryClient.invalidateQueries({ queryKey: ['activity-logs'] })
         void queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
       }
     })
 
-    void connection
-      .start()
-      .then(() => {
+    async function start() {
+      try {
+        await connection.start()
         if (disposed) {
-          void connection.stop().catch(() => {})
+          await connection.stop().catch(() => {})
           return
         }
+        setHubConnected('notifications', true)
         attachNotificationMenuConnection(connection)
-      })
-      .catch(() => {})
+      } catch {
+        setHubConnected('notifications', false)
+        if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
+      }
+    }
+    connection.onclose(() => {
+      setHubConnected('notifications', false)
+      if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
+    })
+    void start()
 
     return () => {
       disposed = true
+      setHubConnected('notifications', false)
+      window.clearTimeout(retryTimer)
       detachNotificationMenuConnection(connection)
       void connection.stop().catch(() => {})
     }

@@ -31,6 +31,8 @@ export function handleMenuUpdatedEvent(
       (query.queryKey[0] === 'takeaway-cart-edit-menu' &&
         String(query.queryKey[1] ?? '').toLowerCase() === normalized) ||
       (query.queryKey[0] === 'takeaway-cart' &&
+        String(query.queryKey[2] ?? '').toLowerCase() === normalized) ||
+      (query.queryKey[0] === 'menu-recommendations' &&
         String(query.queryKey[2] ?? '').toLowerCase() === normalized),
   })
 
@@ -46,6 +48,7 @@ export function handleMenuUpdatedEvent(
     payload.action === 'restaurant_logo_updated'
   ) {
     void queryClient.invalidateQueries({ queryKey: ['online-restaurants'] })
+    void queryClient.invalidateQueries({ queryKey: ['public-reservation-restaurants'] })
     void queryClient.invalidateQueries({
       predicate: (query) =>
         query.queryKey[0] === 'online-restaurant' &&
@@ -59,6 +62,7 @@ export function handleRestaurantsChangedEvent(
   payload?: { restaurantId?: string | null; action?: string | null } | null,
 ) {
   void queryClient.invalidateQueries({ queryKey: ['online-restaurants'] })
+  void queryClient.invalidateQueries({ queryKey: ['public-reservation-restaurants'] })
   const normalized = payload?.restaurantId?.toLowerCase()
   if (normalized) {
     void queryClient.invalidateQueries({
@@ -127,6 +131,7 @@ export function useRestaurantMenuRealtime(restaurantId?: string) {
     }
 
     let disposed = false
+    let retryTimer: number | undefined
     const connection = new HubConnectionBuilder()
       .withUrl(buildPublicMenuHubUrl())
       .withAutomaticReconnect()
@@ -146,19 +151,26 @@ export function useRestaurantMenuRealtime(restaurantId?: string) {
       })
     })
 
-    void connection
-      .start()
-      .then(() => {
+    async function start() {
+      try {
+        await connection.start()
         if (disposed) {
-          void connection.stop().catch(() => {})
+          await connection.stop().catch(() => {})
           return
         }
         invokeMenuGroup(connection, 'JoinRestaurantMenu', normalized)
-      })
-      .catch(() => {})
+      } catch {
+        if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
+      }
+    }
+    connection.onclose(() => {
+      if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
+    })
+    void start()
 
     return () => {
       disposed = true
+      window.clearTimeout(retryTimer)
       invokeMenuGroup(connection, 'LeaveRestaurantMenu', normalized)
       void connection.stop().catch(() => {})
     }
@@ -176,6 +188,7 @@ export function useOnlineRestaurantsRealtime() {
     if (hasAuthenticatedSession) return
 
     let disposed = false
+    let retryTimer: number | undefined
     const connection = new HubConnectionBuilder()
       .withUrl(buildPublicMenuHubUrl())
       .withAutomaticReconnect()
@@ -195,10 +208,24 @@ export function useOnlineRestaurantsRealtime() {
       void queryClient.invalidateQueries({ queryKey: ['online-restaurants'] })
     })
 
-    void connection.start().catch(() => {})
+    async function start() {
+      try {
+        await connection.start()
+        if (disposed) {
+          await connection.stop().catch(() => {})
+        }
+      } catch {
+        if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
+      }
+    }
+    connection.onclose(() => {
+      if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
+    })
+    void start()
 
     return () => {
       disposed = true
+      window.clearTimeout(retryTimer)
       void connection.stop().catch(() => {})
     }
   }, [hasAuthenticatedSession, queryClient])

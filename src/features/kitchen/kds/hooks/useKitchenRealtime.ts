@@ -4,6 +4,7 @@ import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { toast } from 'react-toastify'
 import { useAppSelector } from '../../../../app/hooks'
 import { store } from '../../../../app/store'
+import { setHubConnected } from '../../../../lib/realtimeStatus'
 import { createTableBillingRealtime } from '../../../cashier/table-billing/realtime/tableBillingRealtime'
 
 type KitchenRealtimeEvent = {
@@ -99,6 +100,18 @@ export function useKitchenRealtime() {
 
     const invalidateManagerReports = () => {
       void queryClient.invalidateQueries({ queryKey: ['manager-reports'] })
+      void queryClient.invalidateQueries({ queryKey: ['manager-overview-sales'] })
+      void queryClient.invalidateQueries({ queryKey: ['manager-report-insights'] })
+    }
+
+    const invalidateManagerOffers = () => {
+      void queryClient.invalidateQueries({ queryKey: ['manager-offers'] })
+    }
+
+    const invalidateManagerLoyalty = () => {
+      void queryClient.invalidateQueries({ queryKey: ['manager-loyalty'] })
+      void queryClient.invalidateQueries({ queryKey: ['customer-loyalty-tiers'] })
+      void queryClient.invalidateQueries({ queryKey: ['loyalty-members'] })
     }
 
     const invalidateManagerPayments = () => {
@@ -224,6 +237,15 @@ export function useKitchenRealtime() {
           invalidateManagerOperations()
           invalidateManagerReports()
           invalidateManagerPayments()
+          return
+        }
+        if (payload.scope === 'reservations') {
+          invalidateManagerTables()
+          return
+        }
+        if (payload.scope === 'feedback') {
+          void queryClient.invalidateQueries({ queryKey: ['feedbacks'] })
+          void queryClient.invalidateQueries({ queryKey: ['feedback-summary'] })
         }
       })
 
@@ -235,11 +257,27 @@ export function useKitchenRealtime() {
         ) {
           return
         }
+        if (payload.scope === 'tables') {
+          invalidateManagerTables()
+          invalidateManagerOperations()
+          return
+        }
+        if (payload.scope === 'orders' || payload.scope === 'joint-bills') {
+          invalidateManagerOperations()
+          invalidateManagerStaffActivity()
+          if (payload.action === 'joint_bill_paid') {
+            invalidateManagerReports()
+            invalidateManagerPayments()
+            invalidateManagerLoyalty()
+          }
+          return
+        }
         if (payload.scope === 'billing') {
           invalidateManagerStaffActivity()
           invalidateManagerOperations()
           invalidateManagerReports()
           invalidateManagerPayments()
+          invalidateManagerLoyalty()
           return
         }
         if (payload.scope === 'takeaway') {
@@ -250,6 +288,14 @@ export function useKitchenRealtime() {
         }
         if (payload.scope === 'shifts') {
           invalidateManagerReports()
+          return
+        }
+        if (payload.scope === 'promotions' || payload.scope === 'vouchers') {
+          invalidateManagerOffers()
+          return
+        }
+        if (payload.scope === 'loyalty') {
+          invalidateManagerLoyalty()
           return
         }
         if (payload.scope === 'tax-fees') {
@@ -268,6 +314,30 @@ export function useKitchenRealtime() {
     }
 
     if (roleId === 'cashier') {
+      const invalidateCashierLedgerAndShift = () => {
+        void queryClient.invalidateQueries({ queryKey: ['cashier', 'current-shift'] })
+        void queryClient.invalidateQueries({ queryKey: ['cashier', 'cash-movement-shift'] })
+        void queryClient.invalidateQueries({ queryKey: ['cashier', 'cash-movements'] })
+        void queryClient.invalidateQueries({ queryKey: ['cashier', 'cash-ledger'] })
+        void queryClient.invalidateQueries({ queryKey: ['cashier', 'shift-reports'] })
+        void queryClient.invalidateQueries({ queryKey: ['cashier', 'shift-reconciliation'] })
+      }
+
+      connection.on('KitchenUpdated', (payload: KitchenRealtimeEvent) => {
+        if (
+          disposed ||
+          !payload ||
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
+        ) {
+          return
+        }
+        if (payload.action === 'item_cancelled') {
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'billing-queue'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'billing-areas'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'open-counter-tables'] })
+        }
+      })
+
       connection.on('CashierUpdated', (payload: RestaurantStaffRealtimeEvent) => {
         if (
           disposed ||
@@ -277,7 +347,13 @@ export function useKitchenRealtime() {
           return
         }
 
-        if (tableBilling?.handle(payload)) return
+        if (tableBilling?.handle(payload)) {
+          if (payload.action === 'joint_bill_paid' || payload.action === 'split_bill_paid') {
+            invalidateCashierLedgerAndShift()
+            void queryClient.invalidateQueries({ queryKey: ['loyalty-members'] })
+          }
+          return
+        }
 
         if (payload.scope === 'takeaway') {
           void queryClient.invalidateQueries({ queryKey: ['cashier', 'takeaway-orders'] })
@@ -296,6 +372,8 @@ export function useKitchenRealtime() {
           void queryClient.invalidateQueries({ queryKey: ['cashier', 'billing-areas'] })
           void queryClient.invalidateQueries({ queryKey: ['cashier', 'open-counter-tables'] })
           void queryClient.invalidateQueries({ queryKey: ['cashier', 'cash-handover'] })
+          void queryClient.invalidateQueries({ queryKey: ['loyalty-members'] })
+          invalidateCashierLedgerAndShift()
           void queryClient.invalidateQueries({
             predicate: (query) =>
               query.queryKey[0] === 'cashier' &&
@@ -320,17 +398,31 @@ export function useKitchenRealtime() {
         }
 
         if (payload.scope === 'shifts') {
-          void queryClient.invalidateQueries({ queryKey: ['cashier', 'current-shift'] })
-          void queryClient.invalidateQueries({ queryKey: ['cashier', 'cash-movement-shift'] })
-          void queryClient.invalidateQueries({ queryKey: ['cashier', 'cash-movements'] })
-          void queryClient.invalidateQueries({ queryKey: ['cashier', 'shift-reports'] })
-          void queryClient.invalidateQueries({ queryKey: ['cashier', 'shift-reconciliation'] })
+          invalidateCashierLedgerAndShift()
           return
         }
 
         if (payload.scope === 'tax-fees') {
           void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
           void queryClient.invalidateQueries({ queryKey: ['cashier'] })
+          return
+        }
+        if (payload.scope === 'tables') {
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'billing-queue'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'billing-areas'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'open-counter-tables'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'reservations', restaurantId] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'reservation-availability', restaurantId] })
+          return
+        }
+        if (payload.scope === 'vouchers' || payload.scope === 'promotions') {
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'vouchers'] })
+          return
+        }
+        if (payload.scope === 'loyalty') {
+          void queryClient.invalidateQueries({ queryKey: ['loyalty-members'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'joint-preview-member'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'bill-loyalty'] })
           return
         }
         if (payload.scope === 'restaurant') {
@@ -343,9 +435,19 @@ export function useKitchenRealtime() {
         if (
           disposed ||
           !payload ||
-          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase() ||
-          payload.scope !== 'reservations'
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
         ) {
+          return
+        }
+        if (payload.scope === 'tables') {
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'billing-queue'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'billing-areas'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'open-counter-tables'] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'reservations', restaurantId] })
+          void queryClient.invalidateQueries({ queryKey: ['cashier', 'reservation-availability', restaurantId] })
+          return
+        }
+        if (payload.scope !== 'reservations') {
           return
         }
         void queryClient.invalidateQueries({
@@ -400,17 +502,40 @@ export function useKitchenRealtime() {
         if (
           disposed ||
           !payload ||
-          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase() ||
-          payload.scope !== 'staff-activity'
+          payload.restaurantId?.toLowerCase() !== restaurantId.toLowerCase()
         ) {
           return
         }
-        void queryClient.invalidateQueries({ queryKey: ['users'] })
+        if (payload.scope === 'staff-activity') {
+          void queryClient.invalidateQueries({ queryKey: ['users'] })
+          void queryClient.invalidateQueries({ queryKey: ['roles'] })
+          void queryClient.invalidateQueries({ queryKey: ['user-roles'] })
+          return
+        }
+        if (payload.scope === 'notifications-admin') {
+          void queryClient.invalidateQueries({ queryKey: ['admin-notifications'] })
+          return
+        }
+        if (payload.scope === 'tables') {
+          void queryClient.invalidateQueries({ queryKey: ['areas'] })
+          void queryClient.invalidateQueries({ queryKey: ['tables'] })
+          void queryClient.invalidateQueries({ queryKey: ['table-qr'] })
+          return
+        }
+        if (payload.scope === 'feedback') {
+          void queryClient.invalidateQueries({ queryKey: ['feedbacks'] })
+          void queryClient.invalidateQueries({ queryKey: ['feedback-summary'] })
+        }
       })
     }
 
+    connection.onreconnecting(() => {
+      if (!disposed) setHubConnected('staff', false)
+    })
+
     connection.onreconnected(() => {
       if (disposed) return
+      setHubConnected('staff', true)
       if (kitchenPrefix) {
         void queryClient.invalidateQueries({ queryKey: kitchenPrefix })
       }
@@ -421,6 +546,9 @@ export function useKitchenRealtime() {
         invalidateManagerStaffActivity()
         invalidateManagerReports()
         invalidateManagerPayments()
+        invalidateManagerOffers()
+        invalidateManagerLoyalty()
+        void queryClient.invalidateQueries({ queryKey: ['customer-loyalty-tiers'] })
         void queryClient.invalidateQueries({ queryKey: ['manager-kitchen-assignments'] })
         void queryClient.invalidateQueries({ queryKey: ['manager-kitchen-stations'] })
         void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
@@ -429,12 +557,19 @@ export function useKitchenRealtime() {
       }
       if (roleId === 'cashier') {
         void queryClient.invalidateQueries({ queryKey: ['cashier'] })
+        void queryClient.invalidateQueries({ queryKey: ['loyalty-members'] })
         void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
       }
       if (roleId === 'admin') {
         void queryClient.invalidateQueries({ queryKey: ['tax-fee-policies'] })
         void queryClient.invalidateQueries({ queryKey: ['admin', 'payos'] })
         void queryClient.invalidateQueries({ queryKey: ['users'] })
+        void queryClient.invalidateQueries({ queryKey: ['user-roles'] })
+        void queryClient.invalidateQueries({ queryKey: ['roles'] })
+        void queryClient.invalidateQueries({ queryKey: ['areas'] })
+        void queryClient.invalidateQueries({ queryKey: ['tables'] })
+        void queryClient.invalidateQueries({ queryKey: ['table-qr'] })
+        void queryClient.invalidateQueries({ queryKey: ['admin-notifications'] })
         void queryClient.invalidateQueries({ queryKey: ['restaurant'] })
         void queryClient.invalidateQueries({ queryKey: ['restaurants'] })
       }
@@ -446,6 +581,7 @@ export function useKitchenRealtime() {
         if (disposed) {
           await connection.stop()
         } else {
+          setHubConnected('staff', true)
           if (kitchenPrefix) {
             void queryClient.invalidateQueries({ queryKey: kitchenPrefix })
           }
@@ -458,16 +594,19 @@ export function useKitchenRealtime() {
           }
         }
       } catch {
+        setHubConnected('staff', false)
         if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
       }
     }
     connection.onclose(() => {
+      setHubConnected('staff', false)
       if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
     })
     void start()
 
     return () => {
       disposed = true
+      setHubConnected('staff', false)
       window.clearTimeout(retryTimer)
       tableBilling?.dispose()
       void connection.stop().catch(() => {})

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useAppSelector } from '../../../../app/hooks'
 import { getAreas, getTables } from '../api/tableApi'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 import type { TableFilters } from '../types/table'
 export function useTables(filters: TableFilters, areaScope: string) {
   const user = useAppSelector((state) => state.auth.session?.user)
@@ -13,7 +14,7 @@ export function useTables(filters: TableFilters, areaScope: string) {
   const enabled = !!restaurantId && user?.roleId === 'manager'
   const options = {
     enabled,
-    refetchInterval: 60000,
+    refetchInterval: () => realtimePollInterval('staff', 60000),
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: false,
