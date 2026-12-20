@@ -9,6 +9,7 @@ import {
   takeawayOrderError,
 } from '../api/takeawayOrderApi'
 import type { TakeawayDeliveryQuoteRequest, TakeawayOrderRequest } from '../types/types'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 
 export function useTakeawayCheckout(
   restaurantId: string,
@@ -75,6 +76,8 @@ export function useTakeawayOrder(restaurantId: string, orderId: string, userId?:
     retry: false,
     refetchInterval: ({ state }) =>
       state.data?.paymentStatus === 'RefundPending' ||
-      ['PendingPayment', 'PendingConfirmation', 'Accepted', 'Cooking', 'ReadyForPickup'].includes(state.data?.status ?? '') ? 60000 : false,
+      ['PendingPayment', 'PendingConfirmation', 'Accepted', 'Cooking', 'ReadyForPickup'].includes(state.data?.status ?? '')
+        ? realtimePollInterval('notifications', 60000)
+        : false,
   })
 }

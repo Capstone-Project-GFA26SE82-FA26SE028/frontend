@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useAppSelector } from '../../../../app/hooks'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 import {
   getCustomerCancellationRequests,
   getCustomerOrders,
@@ -23,7 +24,8 @@ export function useOrderTracking(enabled = true) {
       last.length === 20 ? lastPage + 1 : undefined,
     enabled: !!sessionId && enabled,
     retry: false,
-    refetchInterval: (current) => (current.state.error ? false : 60000),
+    refetchInterval: (current) =>
+      current.state.error ? false : realtimePollInterval('tableSession', 60000),
     refetchOnWindowFocus: true,
   })
   const orders = [
@@ -43,7 +45,8 @@ export function useCustomerCancellationRequests(enabled = true) {
     queryFn: ({ signal }) => getCustomerCancellationRequests(sessionId!, signal),
     enabled: !!sessionId && enabled,
     retry: false,
-    refetchInterval: (current) => (current.state.error ? false : 60000),
+    refetchInterval: (current) =>
+      current.state.error ? false : realtimePollInterval('tableSession', 60000),
     refetchOnWindowFocus: true,
   })
 }

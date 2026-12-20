@@ -23,17 +23,33 @@ export async function getGuestReceipt(sessionId: string, signal?: AbortSignal) {
   return read(data)
 }
 
-export async function submitGuestFeedback(sessionId: string, orderRef: string, star: number, comment: string) {
+export async function submitGuestFeedback(
+  sessionId: string,
+  orderRef: string,
+  star: number,
+  comment: string,
+  restaurantId?: string,
+) {
   const { data } = await client.post<Response<{ accessToken: string }>>(
     receiptPath(sessionId) + '/orders/' + encodeURIComponent(orderRef) + '/feedback-access',
   )
   const { accessToken } = read(data)
-  const response = await client.post<Response<{ feedbackId: string }>>('/feedbacks', {
-    orderRef,
-    accessToken,
-    star,
-    comment: comment.trim(),
-  })
+  const headers: Record<string, string> = {
+    'x-table-session-id': sessionId,
+  }
+  if (restaurantId) {
+    headers['x-restaurant-id'] = restaurantId
+  }
+  const response = await client.post<Response<{ feedbackId: string }>>(
+    '/feedbacks',
+    {
+      orderRef,
+      accessToken,
+      star,
+      comment: comment.trim(),
+    },
+    { headers },
+  )
   return read(response.data)
 }
 

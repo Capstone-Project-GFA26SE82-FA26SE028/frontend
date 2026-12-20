@@ -20,6 +20,7 @@ import { getAllOnlineRestaurants } from '../../restaurants/api/restaurantApi'
 import { takeawayOrderError } from '../api/takeawayOrderApi'
 import { saveTakeawayPaymentReturn } from '../utils/takeawayPaymentReturn'
 import { useDeliveryQuote, useTakeawayCheckout, useTakeawayOrder } from '../hooks/useTakeawayCheckout'
+import { useRestaurantMenuRealtime } from '../../../notifications/utils/menuRealtimeSubscription'
 import type { TakeawayDeliveryQuote } from '../types/types'
 import { RefundAccountForm } from '../components/RefundAccountForm'
 
@@ -30,10 +31,12 @@ export function TakeawayCheckoutPage() {
   const [params, setParams] = useSearchParams()
   const user = useAppSelector((state) => state.auth.session?.user)
   const orderId = params.get('order')
-  if (!idPattern.test(restaurantId) || (orderId !== null && !idPattern.test(orderId)))
+  const valid = idPattern.test(restaurantId) && (orderId === null || idPattern.test(orderId))
+  const restaurant = restaurantId.toLowerCase()
+  useRestaurantMenuRealtime(valid ? restaurant : undefined)
+  if (!valid)
     return <NotFoundPage />
 
-  const restaurant = restaurantId.toLowerCase()
   const basePath = `/restaurants/${restaurant}`
   return (
     <div className="min-h-dvh bg-[#faf9f6] text-[#173e32]" lang="vi">

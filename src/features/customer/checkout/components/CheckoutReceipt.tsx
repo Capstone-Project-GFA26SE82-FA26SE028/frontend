@@ -5,6 +5,7 @@ import { formatCurrency } from '../../../../utils/currency'
 import { getSubmittedOrder } from '../api/checkoutApi'
 import { OrderStatusBadge } from '../../order-tracking/components/OrderStatusBadge'
 import { orderTrackingError } from '../../order-tracking/api/orderTrackingApi'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 
 export function CheckoutReceipt({ orderId }: { orderId: string }) {
   const table = useAppSelector((s) => s.customerSession.table)
@@ -14,7 +15,7 @@ export function CheckoutReceipt({ orderId }: { orderId: string }) {
       getSubmittedOrder(table!.tableSessionId, orderId, signal),
     enabled: !!table,
     retry: false,
-    refetchInterval: 60000,
+    refetchInterval: () => realtimePollInterval('tableSession', 60000),
   })
   return (
     <section className="mx-auto max-w-2xl py-8">
