@@ -6,6 +6,7 @@ import { splitPayment } from '../api/jointBillApi'
 import { useReceiptRestaurant } from './useReceiptRestaurant'
 import { printReceipt } from '../utils/printReceipt'
 import { money } from '../utils/billingDisplay'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 
 export type SplitPaymentPanelProps = {
   receipt: React.RefObject<HTMLDivElement | null>
@@ -33,7 +34,10 @@ export function useSplitPayment({ receipt, table, restaurantId, id, cashShiftId,
     queryKey: key,
     queryFn: () => splitPayment(restaurantId, id),
     retry: false,
-    refetchInterval: (query) => query.state.data?.status === 'Draft' ? 5000 : false,
+    refetchInterval: (query) =>
+      query.state.data?.status === 'Draft'
+        ? realtimePollInterval('staff', 5000)
+        : false,
   })
   const active = payment.data?.attempts.find(a => !['Cancelled', 'Expired', 'Failed', 'Paid'].includes(a.status))
   const received = Number(cash)

@@ -11,6 +11,7 @@ import {
 } from '../api/cashierReservationApi'
 import type { ReservationFilterStatus } from '../types/types'
 import { buildDateFilterRange } from '../utils/reservationHelpers'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 
 export const RESERVATIONS_PAGE_SIZE = 20
 
@@ -40,7 +41,7 @@ export function useCashierReservations(
       ),
     enabled: !!restaurantId,
     retry: false,
-    refetchInterval: 60_000,
+    refetchInterval: () => realtimePollInterval('staff', 60_000),
   })
 
   const invalidateAll = () => {
