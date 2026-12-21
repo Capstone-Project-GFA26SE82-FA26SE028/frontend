@@ -8,7 +8,8 @@ export function useChat(sessionId: string, takeaway = false) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
-  const history = useRef<ChatTurn[]>([])
+  const history = useRef<{ sessionId: string; takeaway: boolean; turns: ChatTurn[] } | null>(null)
+  const context = useRef<{ sessionId: string; takeaway: boolean; token: string; receivedAt: number } | null>(null)
 
   useEffect(() => () => request.current?.abort(), [])
 
@@ -22,19 +23,37 @@ export function useChat(sessionId: string, takeaway = false) {
     setDraft('')
     setMessages((current) => [...current, { role: 'user', content: message }])
     try {
+      const currentContext = context.current
+      const previous = history.current
+      const turns = previous?.sessionId === sessionId && previous.takeaway === takeaway ? previous.turns : []
+      const token = currentContext?.sessionId === sessionId && currentContext.takeaway === takeaway
+        && Date.now() - currentContext.receivedAt < 29 * 60_000
+        ? currentContext.token
+        : undefined
       const answer = await sendChat(
         sessionId,
         message,
-        history.current,
+        turns,
         controller.signal,
         takeaway,
+        token,
       )
       if (controller.signal.aborted) return
-      history.current = [
-        ...history.current,
-        { role: 'user' as const, content: message },
-        { role: 'assistant' as const, content: answer.answer.slice(0, 500) },
-      ].slice(-4)
+      context.current = answer.conversationContext
+        ? { sessionId, takeaway, token: answer.conversationContext, receivedAt: Date.now() }
+        : null
+      const assistantHistory = answer.items.length > 0
+        ? answer.items.map(({ itemName, price }) => `${itemName}: ${price ?? 'chưa có giá'}`).join('\n')
+        : answer.answer
+      history.current = {
+        sessionId,
+        takeaway,
+        turns: [
+          ...turns,
+          { role: 'user' as const, content: message },
+          { role: 'assistant' as const, content: assistantHistory.slice(0, 500) },
+        ].slice(-4),
+      }
       setMessages((current) => [
         ...current,
         {
