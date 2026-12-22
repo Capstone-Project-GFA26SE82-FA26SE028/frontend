@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'react-toastify'
 import { useAppSelector } from '../../../../app/hooks'
 import { Icon } from '../../../../components/Icon/Icon'
 import { HomeHeader } from '../../../../components/HomeHeader/HomeHeader'
@@ -23,6 +24,8 @@ import { useDeliveryQuote, useTakeawayCheckout, useTakeawayOrder } from '../hook
 import { useRestaurantMenuRealtime } from '../../../notifications/utils/menuRealtimeSubscription'
 import type { TakeawayDeliveryQuote } from '../types/types'
 import { RefundAccountForm } from '../components/RefundAccountForm'
+import { CancelTakeawayOrderModal } from '../../takeaway-orders/components/CancelTakeawayOrderModal'
+import { cancelTakeawayOrder } from '../../takeaway-orders/api/takeawayOrdersApi'
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -577,9 +580,27 @@ function PickupForm({ restaurantId, userId, onCreated }: {
 }
 
 function TakeawayPayment({ restaurantId, orderId, userId }: { restaurantId: string; orderId: string; userId?: string }) {
+  const queryClient = useQueryClient()
   const order = useTakeawayOrder(restaurantId, orderId, userId)
+  const [showCancelModal, setShowCancelModal] = useState(false)
+  const cancellation = useMutation({
+    mutationFn: (reason?: string) => cancelTakeawayOrder(restaurantId, orderId, reason),
+    onSuccess: (result) => {
+      setShowCancelModal(false)
+      if (result.paymentStatus === 'RefundPending') {
+        toast.success('Đã hủy đơn. Vui lòng nhập tài khoản ngân hàng để nhận hoàn tiền.')
+      } else {
+        toast.success(result.status === 'Cancelled' ? 'Đã hủy đơn.' : 'Đã gửi yêu cầu hủy đơn.')
+      }
+    },
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['takeaway-order', userId, restaurantId, orderId] }),
+      queryClient.invalidateQueries({ queryKey: ['takeaway-orders', userId] }),
+    ]),
+  })
   const detail = order.data
   const awaitingPayment = detail?.status === 'PendingPayment'
+  const canCancel = detail?.status === 'PendingPayment' || detail?.status === 'PendingConfirmation'
   const statusLabels: Record<string, string> = {
     PendingPayment: 'Chờ thanh toán',
     PendingConfirmation: 'Chờ nhà hàng xác nhận',
@@ -620,9 +641,9 @@ function TakeawayPayment({ restaurantId, orderId, userId }: { restaurantId: stri
         <>
           <p className="break-all text-sm text-muted">{detail.orderNumber}</p>
           <h2 className="text-lg font-semibold">{statusLabels[detail.status] ?? 'Đang cập nhật trạng thái đơn'}</h2>
-          {detail.status === 'Rejected' && detail.cancellationReason?.trim() && (
+          {(detail.status === 'Rejected' || detail.status === 'Cancelled') && detail.cancellationReason?.trim() && (
             <div className="space-y-1 rounded-xl bg-stone-50 p-4 text-sm">
-              <h3 className="font-semibold">Lý do từ chối</h3>
+              <h3 className="font-semibold">{detail.status === 'Rejected' ? 'Lý do từ chối' : 'Lý do hủy đơn'}</h3>
               <p className="whitespace-pre-wrap break-words text-muted">{detail.cancellationReason.trim()}</p>
             </div>
           )}
@@ -732,7 +753,29 @@ function TakeawayPayment({ restaurantId, orderId, userId }: { restaurantId: stri
           ) : awaitingPayment && (
             <p className="text-sm text-muted">Đang chờ đường dẫn thanh toán. Trang sẽ tự cập nhật.</p>
           )}
+          {canCancel && (
+            <button
+              type="button"
+              className="w-full rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+              disabled={cancellation.isPending}
+              onClick={() => {
+                cancellation.reset()
+                setShowCancelModal(true)
+              }}
+            >
+              {detail?.status === 'PendingConfirmation' ? 'Hủy đơn & yêu cầu hoàn tiền' : 'Hủy đơn'}
+            </button>
+          )}
         </>
+      )}
+      {showCancelModal && detail && (
+        <CancelTakeawayOrderModal
+          isPaid={detail.status === 'PendingConfirmation'}
+          isPending={cancellation.isPending}
+          error={cancellation.error}
+          onClose={() => setShowCancelModal(false)}
+          onConfirm={(reason) => cancellation.mutate(reason)}
+        />
       )}
     </section>
   )

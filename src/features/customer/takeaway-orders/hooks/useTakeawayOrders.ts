@@ -18,8 +18,8 @@ export function useTakeawayOrders() {
   })
 
   const cancellation = useMutation({
-    mutationFn: ({ restaurantId, orderId }: { restaurantId: string; orderId: string }) =>
-      cancelTakeawayOrder(restaurantId, orderId),
+    mutationFn: ({ restaurantId, orderId, reason }: { restaurantId: string; orderId: string; reason?: string }) =>
+      cancelTakeawayOrder(restaurantId, orderId, reason),
     onSettled: (_data, _error, { restaurantId, orderId }) => Promise.all([
       queryClient.invalidateQueries({ queryKey: ['takeaway-orders', userId] }),
       queryClient.invalidateQueries({ queryKey: ['takeaway-order', userId, restaurantId, orderId] }),

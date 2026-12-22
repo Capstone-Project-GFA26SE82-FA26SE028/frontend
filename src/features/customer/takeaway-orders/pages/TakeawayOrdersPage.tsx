@@ -1,11 +1,10 @@
-import axios from 'axios'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Badge } from '../../../../components/Badge/Badge'
 import { HomeHeader } from '../../../../components/HomeHeader/HomeHeader'
-import { Modal } from '../../../../components/Modal/Modal'
 import { Icon } from '../../../../components/Icon/Icon'
 import { formatCurrency } from '../../../../utils/currency'
+import { CancelTakeawayOrderModal } from '../components/CancelTakeawayOrderModal'
 import { TakeawayOrderItems } from '../components/TakeawayOrderItems'
 import { useTakeawayOrders } from '../hooks/useTakeawayOrders'
 
@@ -21,14 +20,11 @@ const statuses: Record<string, { label: string; tone: 'amber' | 'blue' | 'green'
 }
 
 export function TakeawayOrdersPage() {
+  const navigate = useNavigate()
   const { orders, cancellation, page, setPage, status, changeStatus, hasNextPage } = useTakeawayOrders()
 
-  const [selectedOrder, setSelectedOrder] = useState<{ restaurantId: string; orderId: string } | null>(null)
+  const [selectedOrder, setSelectedOrder] = useState<{ restaurantId: string; orderId: string; isPaid: boolean } | null>(null)
   const [cancelNotice, setCancelNotice] = useState('')
-  const cancelError = cancellation.error
-  const cancelMessage = axios.isAxiosError(cancelError)
-    ? cancelError.response?.data?.message
-    : cancelError?.message
 
   return (
     <div lang="vi" className="min-h-dvh bg-[#faf9f6] text-[#173e32]">
@@ -81,12 +77,18 @@ export function TakeawayOrdersPage() {
                         {new Date(order.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}
                       </time>
                       <Badge tone={status?.tone ?? 'slate'}>{status?.label ?? 'Đang cập nhật'}</Badge>
+                      {order.paymentStatus === 'RefundPending' && (
+                        <Badge tone="amber">Chờ hoàn tiền</Badge>
+                      )}
+                      {order.paymentStatus === 'Refunded' && (
+                        <Badge tone="green">Đã hoàn tiền</Badge>
+                      )}
                     </div>
                     <TakeawayOrderItems items={order.items} />
                     <div className="grid gap-3 border-t border-stone-100 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                       <span className="text-muted">Tổng tiền ({order.items.reduce((sum, item) => sum + item.quantity, 0)} món) <strong className="ml-1 whitespace-nowrap text-brand">{formatCurrency(order.totalAmount)}</strong></span>
                       <div className="flex flex-wrap items-center justify-end gap-2">
-                        {order.status === 'PendingPayment' && order.restaurantId && (
+                        {(order.status === 'PendingPayment' || order.status === 'PendingConfirmation') && order.restaurantId && (
                           <button
                             type="button"
                             className="inline-flex min-h-10 items-center rounded-lg border border-rose-200 px-3 py-2 font-semibold text-rose-700 hover:bg-rose-50"
@@ -94,10 +96,14 @@ export function TakeawayOrdersPage() {
                               if (!order.restaurantId) return
                               cancellation.reset()
                               setCancelNotice('')
-                              setSelectedOrder({ restaurantId: order.restaurantId, orderId: order.orderId })
+                              setSelectedOrder({
+                                restaurantId: order.restaurantId,
+                                orderId: order.orderId,
+                                isPaid: order.status === 'PendingConfirmation',
+                              })
                             }}
                           >
-                            Hủy đơn
+                            {order.status === 'PendingConfirmation' ? 'Hủy & hoàn tiền' : 'Hủy đơn'}
                           </button>
                         )}
                       {order.restaurantId && (
@@ -105,7 +111,11 @@ export function TakeawayOrdersPage() {
                           to={`/restaurants/${order.restaurantId}/checkout?order=${encodeURIComponent(order.orderId)}`}
                           className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-mint px-3 py-2 font-semibold text-brand hover:bg-emerald-100"
                         >
-                        {order.status === 'PendingPayment' ? 'Xem thanh toán' : 'Xem chi tiết'}
+                        {order.status === 'PendingPayment'
+                          ? 'Xem thanh toán'
+                          : order.paymentStatus === 'RefundPending'
+                            ? 'Nhập STK hoàn tiền'
+                            : 'Xem chi tiết'}
                         <Icon name="chevron" size={15} />
                         </Link>
                       )}
@@ -126,34 +136,30 @@ export function TakeawayOrdersPage() {
         )}
       </main>
       {selectedOrder && (
-        <Modal title="Hủy đơn mang đi?" onClose={() => {
-          if (!cancellation.isPending) setSelectedOrder(null)
-        }}>
-          <div className="space-y-4 p-5">
-            <p className="text-sm text-muted">Bạn có muốn hủy đơn đang chờ thanh toán này?</p>
-            {cancellation.isError && (
-              <p role="alert" className="text-sm text-rose-700">
-                {typeof cancelMessage === 'string' && cancelMessage ? cancelMessage : 'Chưa xác nhận được kết quả hủy. Vui lòng kiểm tra lại đơn trước khi thanh toán.'}
-              </p>
-            )}
-            <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" className="btn-secondary" disabled={cancellation.isPending} onClick={() => setSelectedOrder(null)}>Giữ đơn</button>
-              <button
-                type="button"
-                className="rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
-                disabled={cancellation.isPending}
-                onClick={() => cancellation.mutate(selectedOrder, {
-                  onSuccess: (status) => {
-                    setCancelNotice(status === 'Cancelled' ? 'Đã hủy đơn.' : 'Đã gửi yêu cầu hủy. Hệ thống đang cập nhật trạng thái đơn.')
-                    setSelectedOrder(null)
-                  },
-                })}
-              >
-                {cancellation.isPending ? 'Đang hủy…' : 'Xác nhận hủy'}
-              </button>
-            </div>
-          </div>
-        </Modal>
+        <CancelTakeawayOrderModal
+          isPaid={selectedOrder.isPaid}
+          isPending={cancellation.isPending}
+          error={cancellation.error}
+          onClose={() => setSelectedOrder(null)}
+          onConfirm={(reason) => cancellation.mutate(
+            { restaurantId: selectedOrder.restaurantId, orderId: selectedOrder.orderId, reason },
+            {
+              onSuccess: (result) => {
+                const { restaurantId, orderId } = selectedOrder
+                setSelectedOrder(null)
+                if (result.paymentStatus === 'RefundPending') {
+                  navigate(`/restaurants/${restaurantId}/checkout?order=${encodeURIComponent(orderId)}`)
+                  return
+                }
+                setCancelNotice(
+                  result.status === 'Cancelled'
+                    ? 'Đã hủy đơn.'
+                    : 'Đã gửi yêu cầu hủy. Hệ thống đang cập nhật trạng thái đơn.',
+                )
+              },
+            },
+          )}
+        />
       )}
     </div>
   )
