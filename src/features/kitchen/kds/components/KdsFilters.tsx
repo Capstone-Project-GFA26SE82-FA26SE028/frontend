@@ -6,10 +6,8 @@ import type { Ticket, Status } from '../types'
 type Props = {
   query: string
   setQuery: (value: string) => void
-  filter: string
-  setFilter: (value: string) => void
-  sort: 'Priority' | 'By arrival time'
-  setSort: (value: 'Priority' | 'By arrival time') => void
+  filter: 'All' | 'Long wait'
+  setFilter: (value: 'All' | 'Long wait') => void
   active: Ticket[]
   activeColumn?: 'all' | Status
   setActiveColumn?: (col: 'all' | Status) => void
@@ -20,8 +18,6 @@ export function KdsFilters({
   setQuery,
   filter,
   setFilter,
-  sort,
-  setSort,
   active,
   activeColumn = 'all',
   setActiveColumn,
@@ -107,18 +103,19 @@ export function KdsFilters({
           })}
         </div>
 
-        {/* Bộ lọc 1 chạm + Sắp xếp + Nút mở tìm kiếm khi cần */}
+        {/* Bộ lọc 1 chạm + Nút mở tìm kiếm khi cần */}
         <div className="flex flex-wrap items-center gap-1.5">
           <div
             className="flex items-center gap-1 rounded-2xl border border-slate-200/90 bg-white p-1"
             role="group"
             aria-label="Lọc đơn bếp"
           >
-            {[
-              { key: 'All', label: 'Tất cả' },
-              { key: 'VIP priority', label: 'VIP', icon: 'crown' as const },
-              { key: 'Long wait', label: 'Trễ', icon: 'clock' as const },
-            ].map((f) => (
+            {(
+              [
+                { key: 'All', label: 'Tất cả đơn' },
+                { key: 'Long wait', label: 'Chờ lâu (>10p)', icon: 'clock' as const },
+              ] as const
+            ).map((f) => (
               <button
                 key={f.key}
                 type="button"
@@ -130,28 +127,11 @@ export function KdsFilters({
                 }`}
                 onClick={() => setFilter(f.key)}
               >
-                {f.icon && <Icon name={f.icon} size={15} />}
+                {'icon' in f && <Icon name={f.icon} size={15} />}
                 <span>{f.label}</span>
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            aria-label="Đổi thứ tự sắp xếp đơn bếp"
-            aria-pressed={sort === 'Priority'}
-            onClick={() =>
-              setSort(sort === 'Priority' ? 'By arrival time' : 'Priority')
-            }
-            className={`flex min-h-11 items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-sm font-bold transition-all active:scale-95 ${
-              sort === 'Priority'
-                ? 'border-amber-300 bg-amber-50 text-amber-900'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <Icon name="crown" size={15} />
-            <span>{sort === 'Priority' ? 'Ưu tiên' : 'Theo giờ'}</span>
-          </button>
 
           <button
             type="button"
