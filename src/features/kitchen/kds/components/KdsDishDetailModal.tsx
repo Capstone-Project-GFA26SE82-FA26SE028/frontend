@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { Icon } from '../../../../components/Icon/Icon'
 import { Modal } from '../../../../components/Modal/Modal'
 import { kdsRemakePresets } from '../constants'
-import { clock, formatOrderCode, getTicketPriorityMeta } from '../utils/format'
+import { clock, formatOrderCode, getEffectiveTicketPriority, getTicketPriorityMeta, LATE_PRIORITY_BOOST } from '../utils/format'
 import { KdsNoteBox } from './KdsNoteBox'
 import type { Ticket, Dish } from '../types'
 
 export function KdsDishDetailModal({
   ticket,
   dish,
+  isLate = false,
   pending = false,
   canRemake = true,
   onClose,
@@ -17,6 +18,7 @@ export function KdsDishDetailModal({
 }: {
   ticket: Ticket
   dish: Dish
+  isLate?: boolean
   pending?: boolean
   canRemake?: boolean
   onClose: () => void
@@ -74,9 +76,19 @@ export function KdsDishDetailModal({
           <span>{dish.area}</span>
           <div className="flex items-center gap-2">
             {(() => {
-              const priorityMeta = getTicketPriorityMeta(ticket.priority)
+              const basePriority = Math.max(0, ticket.priority ?? 0)
+              const effectivePriority = getEffectiveTicketPriority(ticket, isLate)
+              const priorityMeta = getTicketPriorityMeta(effectivePriority)
+              const isBoosted = isLate && basePriority < 900
               return (
-                <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs tabular-nums ${priorityMeta.className}`}>
+                <span
+                  title={
+                    isBoosted
+                      ? `Độ ưu tiên: ${effectivePriority} (gốc ${basePriority} + ${LATE_PRIORITY_BOOST} do trễ)`
+                      : `Độ ưu tiên: ${effectivePriority}`
+                  }
+                  className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs tabular-nums ${priorityMeta.className}`}
+                >
                   {priorityMeta.label}
                 </span>
               )

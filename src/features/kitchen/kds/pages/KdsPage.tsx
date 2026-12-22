@@ -67,6 +67,7 @@ export function KdsPage() {
         <KdsDishDetailModal
           ticket={m.selectedTicket}
           dish={m.selectedDish}
+          isLate={m.late(m.selectedTicket)}
           pending={m.pending}
           canRemake={m.selectedTaskChannel !== 'Takeaway'}
           onClose={() => m.setSelected('')}

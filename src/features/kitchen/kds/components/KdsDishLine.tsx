@@ -1,6 +1,6 @@
 import { Icon } from '../../../../components/Icon/Icon'
 import { kdsToneStyles } from '../constants'
-import { clock, formatMmSs, getTicketPriorityMeta, getTicketTimeUrgency, LATE_PRIORITY_BOOST } from '../utils/format'
+import { clock, formatMmSs, getEffectiveTicketPriority, getTicketPriorityMeta, getTicketTimeUrgency, LATE_PRIORITY_BOOST } from '../utils/format'
 import { KdsNoteBox } from './KdsNoteBox'
 import type { Ticket, Dish, KdsColumnDefinition, KdsActions } from '../types'
 
@@ -25,7 +25,11 @@ export function KdsDishLine({
   const tone = kdsToneStyles[column.tone]
   const isLate = late(ticket)
   const urgency = getTicketTimeUrgency(ticket, now, isLate)
-  const priorityMeta = getTicketPriorityMeta(ticket.priority)
+  const isTicketLateNow = urgency.status === 'late'
+  const basePriority = Math.max(0, ticket.priority ?? 0)
+  const effectivePriority = getEffectiveTicketPriority(ticket, isTicketLateNow)
+  const priorityMeta = getTicketPriorityMeta(effectivePriority)
+  const isBoostedByLate = isTicketLateNow && basePriority < 900
 
   const isCooking = ticket.status === 'Cooking'
   const isReady = ticket.status === 'Ready'
@@ -77,7 +81,11 @@ export function KdsDishLine({
                 <span>{urgency.label}</span>
               </span>
               <span
-                title={`Độ ưu tiên gốc: ${priorityMeta.value}${urgency.status === 'late' && priorityMeta.level !== 'remake' ? ` (+${LATE_PRIORITY_BOOST} do trễ → ${priorityMeta.value + LATE_PRIORITY_BOOST})` : ''} (số càng lớn càng làm trước)`}
+                title={
+                  isBoostedByLate
+                    ? `Độ ưu tiên: ${priorityMeta.value} (gốc ${basePriority} + ${LATE_PRIORITY_BOOST} do trễ · số càng lớn càng làm trước)`
+                    : `Độ ưu tiên: ${priorityMeta.value} (số càng lớn càng làm trước)`
+                }
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs tabular-nums ${priorityMeta.className}`}
               >
                 {priorityMeta.level === 'urgent' || priorityMeta.level === 'remake' ? (
@@ -85,14 +93,6 @@ export function KdsDishLine({
                 ) : null}
                 <span>{priorityMeta.label}</span>
               </span>
-              {urgency.status === 'late' && priorityMeta.level !== 'remake' && (
-                <span
-                  title={`Tự động cộng ${LATE_PRIORITY_BOOST} độ ưu tiên vì món đã trễ`}
-                  className="inline-flex items-center rounded-md border border-rose-300 bg-rose-100 px-2 py-0.5 text-xs font-extrabold tabular-nums text-rose-800"
-                >
-                  +{LATE_PRIORITY_BOOST} trễ
-                </span>
-              )}
             </div>
           </div>
         </div>
