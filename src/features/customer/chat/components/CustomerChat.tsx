@@ -45,22 +45,6 @@ export function CustomerChat({ sessionId, restaurantId, onSelectDish }: (
                     <Icon name="spark" size={25} />
                   </span>
                   <p className="mt-4 font-semibold">Hôm nay bạn muốn ăn gì?</p>
-                  <div className="mt-5 flex flex-wrap justify-center gap-2">
-                    {[
-                      'Gợi ý món cho 2 người',
-                      'Có món nào dưới 100.000đ?',
-                      'Tôi muốn ăn món ít cay',
-                    ].map((text) => (
-                      <button
-                        type="button"
-                        key={text}
-                        onClick={() => void chat.send(text)}
-                        className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-brand hover:border-emerald-300"
-                      >
-                        {text}
-                      </button>
-                    ))}
-                  </div>
                 </div>
               )}
               {chat.messages.map((message, index) => (
