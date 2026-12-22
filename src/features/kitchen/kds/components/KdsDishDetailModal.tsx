@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Icon } from '../../../../components/Icon/Icon'
 import { Modal } from '../../../../components/Modal/Modal'
 import { kdsRemakePresets } from '../constants'
-import { clock, formatOrderCode } from '../utils/format'
+import { clock, formatOrderCode, getTicketPriorityMeta } from '../utils/format'
 import { KdsNoteBox } from './KdsNoteBox'
 import type { Ticket, Dish } from '../types'
 
@@ -70,20 +70,30 @@ export function KdsDishDetailModal({
           </p>
         )}
 
-        <div className="flex items-center justify-between text-sm text-slate-700">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-700">
           <span>{dish.area}</span>
-          <strong>
-            {
+          <div className="flex items-center gap-2">
+            {(() => {
+              const priorityMeta = getTicketPriorityMeta(ticket.priority)
+              return (
+                <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs tabular-nums ${priorityMeta.className}`}>
+                  {priorityMeta.label}
+                </span>
+              )
+            })()}
+            <strong>
               {
-                Pending: 'Chờ chế biến',
-                Cooking: 'Đang chế biến',
-                Ready: 'Sẵn sàng',
-                Hold: 'Tạm hoãn',
-                Served: 'Đã phục vụ',
-                Cancelled: 'Đã hủy',
-              }[ticket.status]
-            }
-          </strong>
+                {
+                  Pending: 'Chờ chế biến',
+                  Cooking: 'Đang chế biến',
+                  Ready: 'Sẵn sàng',
+                  Hold: 'Tạm hoãn',
+                  Served: 'Đã phục vụ',
+                  Cancelled: 'Đã hủy',
+                }[ticket.status]
+              }
+            </strong>
+          </div>
         </div>
 
         <p className="text-sm text-slate-500">

@@ -224,3 +224,44 @@ export function getTicketTimeUrgency(
   }
 }
 
+export type TicketPriorityLevel = 'normal' | 'high' | 'urgent' | 'remake'
+
+export function getTicketPriorityMeta(priority?: number): {
+  level: TicketPriorityLevel
+  value: number
+  label: string
+  className: string
+} {
+  const value = Math.max(0, priority ?? 0)
+  if (value >= 900) {
+    return {
+      level: 'remake',
+      value,
+      label: `Làm lại · ${value}`,
+      className: 'border border-rose-300 bg-rose-50 text-rose-800 font-extrabold',
+    }
+  }
+  if (value >= 50) {
+    return {
+      level: 'urgent',
+      value,
+      label: `Khẩn · ${value}`,
+      className: 'border border-orange-300 bg-orange-100 text-orange-900 font-extrabold',
+    }
+  }
+  if (value > 0) {
+    return {
+      level: 'high',
+      value,
+      label: `Ưu tiên · ${value}`,
+      className: 'border border-amber-300 bg-amber-50 text-amber-900 font-bold',
+    }
+  }
+  return {
+    level: 'normal',
+    value,
+    label: 'Thường · 0',
+    className: 'border border-slate-200 bg-slate-50 text-slate-600 font-medium',
+  }
+}
+

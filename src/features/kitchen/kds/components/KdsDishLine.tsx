@@ -1,6 +1,6 @@
 import { Icon } from '../../../../components/Icon/Icon'
 import { kdsToneStyles } from '../constants'
-import { clock, formatMmSs, getTicketTimeUrgency } from '../utils/format'
+import { clock, formatMmSs, getTicketPriorityMeta, getTicketTimeUrgency } from '../utils/format'
 import { KdsNoteBox } from './KdsNoteBox'
 import type { Ticket, Dish, KdsColumnDefinition, KdsActions } from '../types'
 
@@ -25,6 +25,7 @@ export function KdsDishLine({
   const tone = kdsToneStyles[column.tone]
   const isLate = late(ticket)
   const urgency = getTicketTimeUrgency(ticket, now, isLate)
+  const priorityMeta = getTicketPriorityMeta(ticket.priority)
 
   const isCooking = ticket.status === 'Cooking'
   const isReady = ticket.status === 'Ready'
@@ -75,11 +76,15 @@ export function KdsDishLine({
                 )}
                 <span>{urgency.label}</span>
               </span>
-              {(ticket.priority ?? 0) >= 900 && (
-                <span className="inline-flex items-center rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-extrabold text-rose-800">
-                  Làm lại
-                </span>
-              )}
+              <span
+                title={`Độ ưu tiên: ${priorityMeta.value} (số càng lớn càng làm trước)`}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs tabular-nums ${priorityMeta.className}`}
+              >
+                {priorityMeta.level === 'urgent' || priorityMeta.level === 'remake' ? (
+                  <Icon name="fire" size={11} />
+                ) : null}
+                <span>{priorityMeta.label}</span>
+              </span>
             </div>
           </div>
         </div>

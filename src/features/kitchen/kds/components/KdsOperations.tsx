@@ -6,7 +6,7 @@ import { KdsNoteBox } from './KdsNoteBox'
 import { RecipeModal } from './RecipeModal'
 import { kdsRemakePresets } from '../constants'
 import { useKds } from '../hooks/useKds'
-import { matches, clock, formatOrderCode } from '../utils/format'
+import { matches, clock, formatOrderCode, getTicketPriorityMeta } from '../utils/format'
 import { getBatchUrgency } from '../utils/orders'
 import { kdsApi, kdsError, kdsReadPolicy, kdsPollInterval } from '../api/kdsApi'
 
@@ -481,6 +481,14 @@ export function KdsOperations({
                                       className="size-4 shrink-0 rounded text-emerald-700"
                                     />
                                     <span className="truncate">{orderLabel}</span>
+                                    {(t.priority ?? matchedTask?.priority ?? 0) > 0 && (() => {
+                                      const priorityMeta = getTicketPriorityMeta(t.priority ?? matchedTask?.priority)
+                                      return (
+                                        <span className={`inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${priorityMeta.className}`}>
+                                          {priorityMeta.label}
+                                        </span>
+                                      )
+                                    })()}
                                     {Number.isFinite(queuedAtMs) && (
                                       <span className="shrink-0 text-[11px] font-medium text-slate-400 tabular-nums">
                                         {clock(queuedAtMs)}
@@ -720,6 +728,17 @@ export function KdsOperations({
                 <div className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
                   <p>Trạm: <strong>{task.kitchenStationName}</strong></p>
                   <p>Kênh: <strong>{task.channel || 'DineIn'}</strong></p>
+                  <p className="flex items-center gap-1.5">
+                    <span>Ưu tiên:</span>
+                    {(() => {
+                      const priorityMeta = getTicketPriorityMeta(task.priority)
+                      return (
+                        <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] tabular-nums ${priorityMeta.className}`}>
+                          {priorityMeta.label}
+                        </span>
+                      )
+                    })()}
+                  </p>
                   <p>Ghi chú: <strong className="text-amber-800">{task.note || 'Không có'}</strong></p>
                 </div>
 
