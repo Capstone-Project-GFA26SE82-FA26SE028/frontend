@@ -47,7 +47,7 @@ function GuestReceiptContent({ sessionId }: { sessionId: string }) {
   const client = useQueryClient()
   const feedback = useMutation({
     mutationFn: ({ orderRef, rating, comment }: { orderRef: string; rating: number; comment: string }) =>
-      submitGuestFeedback(sessionId, orderRef, rating, comment),
+      submitGuestFeedback(sessionId, orderRef, rating, comment, bill?.restaurantId),
     onSuccess: (_, { orderRef }) => {
       const key = ['customer', 'guest-receipt', sessionId]
       client.setQueryData<GuestReceipt>(key, (current) => current && ({

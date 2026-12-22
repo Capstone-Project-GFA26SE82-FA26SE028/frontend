@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { ingredientSchema } from '../schemas/ingredientSchema'
 import { getChoices } from '../api/catalogApi'
 import { lotSchema, movementSchema } from '../schemas/stockSchema'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 
 export function useStock() {
   return useQuery({
     queryKey: ['manager-inventory', 'stock-overview'],
     queryFn: ({ signal }) =>
       getChoices('/ingredients', ingredientSchema, signal),
-    refetchInterval: 60000,
+    refetchInterval: () => realtimePollInterval('staff', 60000),
     refetchIntervalInBackground: false,
   })
 }
@@ -23,7 +24,7 @@ export function useStockMovements(ingredientId: string) {
         signal,
       ),
     enabled: Boolean(ingredientId),
-    refetchInterval: 60000,
+    refetchInterval: () => realtimePollInterval('staff', 60000),
     refetchIntervalInBackground: false,
   })
 }
@@ -34,7 +35,7 @@ export function useStockLots(ingredientId: string) {
     queryFn: ({ signal }) =>
       getChoices(`/ingredients/${ingredientId}/lots`, lotSchema, signal),
     enabled: Boolean(ingredientId),
-    refetchInterval: 60000,
+    refetchInterval: () => realtimePollInterval('staff', 60000),
     refetchIntervalInBackground: false,
   })
 }

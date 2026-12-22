@@ -6,6 +6,7 @@ import {
   getKitchenSummary,
   kitchenAccessDenied,
 } from '../api/kitchenApi'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 function useKitchenScope() {
   const user = useAppSelector((state) => state.auth.session?.user)
   return {
@@ -17,7 +18,9 @@ function useKitchenScope() {
 const readPolicy = {
   retry: false,
   refetchInterval: (query: { state: { error: unknown } }) =>
-    kitchenAccessDenied(query.state.error) ? (false as const) : 60000,
+    kitchenAccessDenied(query.state.error)
+      ? (false as const)
+      : realtimePollInterval('staff', 60000),
   refetchIntervalInBackground: false,
   refetchOnWindowFocus: (query: { state: { error: unknown } }) =>
     !kitchenAccessDenied(query.state.error),

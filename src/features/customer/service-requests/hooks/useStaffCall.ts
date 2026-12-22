@@ -2,6 +2,7 @@ import axios from 'axios'
 import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getStaffCall, sendStaffCall } from '../api/staffCallApi'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 import type { StaffCall } from '../types/types'
 
 export function useStaffCall(sessionId: string, open: boolean) {
@@ -20,7 +21,7 @@ export function useStaffCall(sessionId: string, open: boolean) {
     },
     enabled: open,
     retry: false,
-    refetchInterval: open ? 30_000 : false,
+    refetchInterval: () => (open ? realtimePollInterval('tableSession', 30_000) : false),
   })
   const send = useMutation({
     mutationFn: () => {

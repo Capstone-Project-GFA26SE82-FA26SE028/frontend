@@ -14,10 +14,11 @@ export async function sendChat(
   history: ChatTurn[],
   signal: AbortSignal,
   takeaway = false,
+  conversationContext?: string,
 ) {
   const { data } = await (takeaway ? axiosClient : client).post<ChatResponse>(
     `/ai/${takeaway ? "restaurants" : "table-sessions"}/${encodeURIComponent(sessionId)}/chat`,
-    { message, history },
+    { message, history, conversationContext },
     { signal, timeout: 100_000, withCredentials: true },
   )
   if (!data.isSuccess)

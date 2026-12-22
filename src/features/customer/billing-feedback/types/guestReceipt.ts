@@ -1,4 +1,5 @@
 export type GuestReceipt = {
+  restaurantId?: string
   billNumber: string
   subTotal: number
   discountAmount: number

@@ -10,6 +10,7 @@ import {
 } from '../api/tableSessionApi'
 import { useGuestReceipt } from '../../billing-feedback/hooks/useGuestReceipt'
 import { PhoneEntryPage } from '../pages/PhoneEntryPage'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 export function CustomerSessionGate() {
   const table = useAppSelector((s) => s.customerSession.table)
   const { pathname, search, hash } = useLocation()
@@ -41,7 +42,7 @@ export function CustomerSessionGate() {
     enabled: !!table && matchingTable,
     retry: false,
     staleTime: 0,
-    refetchInterval: 60000,
+    refetchInterval: () => realtimePollInterval('tableSession', 60000),
   })
   const lostAccess = access.data === null
   const trackingPayment = ['/menu', '/orders'].includes(pathname)

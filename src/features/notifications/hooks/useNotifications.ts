@@ -4,6 +4,7 @@ import { useAppSelector } from '../../../app/hooks'
 import { notificationApi } from '../api/notificationApi'
 import { NOTIFICATION_POLL_MS } from '../constants/notification'
 import { notificationAccessDenied } from '../utils/notification'
+import { realtimePollInterval } from '../../../lib/realtimeStatus'
 
 const readPolicy = {
   retry: (count: number, error: unknown) =>
@@ -13,7 +14,7 @@ const readPolicy = {
   refetchInterval: (query: { state: { error: unknown } }) =>
     notificationAccessDenied(query.state.error)
       ? (false as const)
-      : NOTIFICATION_POLL_MS,
+      : realtimePollInterval('notifications', NOTIFICATION_POLL_MS),
   refetchOnWindowFocus: (query: { state: { error: unknown } }) =>
     !notificationAccessDenied(query.state.error),
   refetchOnReconnect: (query: { state: { error: unknown } }) =>

@@ -6,6 +6,7 @@ import {
   LogLevel,
 } from '@microsoft/signalr'
 import { toast } from 'react-toastify'
+import { setHubConnected } from '../../../../lib/realtimeStatus'
 import type {
   CartRealtimeEvent,
   CustomerCart,
@@ -28,6 +29,7 @@ export function useTableSessionRealtime(sessionId?: string) {
 
     let disposed = false
     let joined = false
+    let retryTimer: number | undefined
 
     const connection = new HubConnectionBuilder()
       .withUrl(buildHubUrl(), { withCredentials: true })
@@ -52,8 +54,10 @@ export function useTableSessionRealtime(sessionId?: string) {
       try {
         await connection.invoke('JoinTableSession', sessionId)
         joined = true
+        setHubConnected('tableSession', true)
       } catch {
         joined = false
+        setHubConnected('tableSession', false)
       }
     }
 
@@ -102,6 +106,7 @@ export function useTableSessionRealtime(sessionId?: string) {
       void queryClient.invalidateQueries({ queryKey: ordersKey })
       void queryClient.invalidateQueries({ queryKey: cancellationRequestsKey })
       void queryClient.invalidateQueries({ queryKey: checkoutOrderPrefix })
+      void queryClient.invalidateQueries({ queryKey: guestReceiptKey })
 
       if (payload.action === 'confirmed') {
         toast.info('Đơn gọi món của bàn đã được xác nhận.', {
@@ -174,6 +179,7 @@ export function useTableSessionRealtime(sessionId?: string) {
       void queryClient.invalidateQueries({ queryKey: menuKey })
       void queryClient.invalidateQueries({ queryKey: menuDetailKey })
       void queryClient.invalidateQueries({ queryKey: cartKey })
+      void queryClient.invalidateQueries({ queryKey: ['menu-recommendations'] })
 
       if (
         payload.action === 'item_availability' ||
@@ -185,6 +191,10 @@ export function useTableSessionRealtime(sessionId?: string) {
       }
     })
 
+    connection.onreconnecting(() => {
+      if (!disposed) setHubConnected('tableSession', false)
+    })
+
     connection.onreconnected(async () => {
       if (disposed) return
       await joinGroup()
@@ -192,26 +202,41 @@ export function useTableSessionRealtime(sessionId?: string) {
         queryClient.invalidateQueries({ queryKey: cartKey }),
         queryClient.invalidateQueries({ queryKey: menuKey }),
         queryClient.invalidateQueries({ queryKey: menuDetailKey }),
+        queryClient.invalidateQueries({ queryKey: ['menu-recommendations'] }),
         queryClient.invalidateQueries({ queryKey: ordersKey }),
+        queryClient.invalidateQueries({ queryKey: cancellationRequestsKey }),
+        queryClient.invalidateQueries({ queryKey: checkoutOrderPrefix }),
         queryClient.invalidateQueries({ queryKey: staffCallKey }),
         queryClient.invalidateQueries({ queryKey: paymentRequestKey }),
         queryClient.invalidateQueries({ queryKey: guestReceiptKey }),
+        queryClient.invalidateQueries({ queryKey: guestAccessKey }),
       ])
     })
 
-    void connection
-      .start()
-      .then(async () => {
+    async function start() {
+      try {
+        await connection.start()
         if (disposed) {
           await connection.stop().catch(() => {})
           return
         }
         await joinGroup()
-      })
-      .catch(() => {})
+      } catch {
+        setHubConnected('tableSession', false)
+        if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
+      }
+    }
+    connection.onclose(() => {
+      joined = false
+      setHubConnected('tableSession', false)
+      if (!disposed) retryTimer = window.setTimeout(() => void start(), 5000)
+    })
+    void start()
 
     return () => {
       disposed = true
+      setHubConnected('tableSession', false)
+      window.clearTimeout(retryTimer)
       if (joined && connection.state === HubConnectionState.Connected) {
         void connection
           .invoke('LeaveTableSession', sessionId)

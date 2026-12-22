@@ -9,6 +9,7 @@ import {
   rejectTakeawayOrder,
 } from '../api/takeawayOrdersApi'
 import type { CashierTakeawayOrder, TakeawayQueueStatus } from '../types/types'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 
 export function useTakeawayOrders(restaurantId: string, userId: string, status: TakeawayQueueStatus) {
   const queryClient = useQueryClient()
@@ -37,7 +38,7 @@ export function useTakeawayOrders(restaurantId: string, userId: string, status: 
     },
     enabled: !!restaurantId,
     retry: false,
-    refetchInterval: 60000,
+    refetchInterval: () => realtimePollInterval('staff', 60000),
   })
   const accept = useMutation({
     mutationFn: (order: CashierTakeawayOrder) => acceptTakeawayOrder(restaurantId, order),

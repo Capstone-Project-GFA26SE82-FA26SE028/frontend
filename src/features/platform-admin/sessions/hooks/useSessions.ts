@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
 import { useAppSelector } from '../../../../app/hooks'
+import { realtimePollInterval } from '../../../../lib/realtimeStatus'
 import { clearSession } from '../../../auth/api/authApi'
 import {
   getSessions,
@@ -62,7 +63,7 @@ export function useSessions() {
     queryKey: ['sessions', 'list', params],
     queryFn: ({ signal }) => getSessions(params, signal),
     placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
+    refetchInterval: () => realtimePollInterval('notifications', 60_000),
   })
   const counts = useQuery({
     queryKey: ['sessions', 'counts', filters],
@@ -83,7 +84,7 @@ export function useSessions() {
         revoked: pages[3].totalCount,
       }
     },
-    refetchInterval: 60_000,
+    refetchInterval: () => realtimePollInterval('notifications', 60_000),
   })
   const roles = useQuery({
     queryKey: ['session-roles'],

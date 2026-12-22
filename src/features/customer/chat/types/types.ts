@@ -17,6 +17,7 @@ export type ChatAnswer = {
   items: ChatItem[]
   searchLimited: boolean
   evaluatedAt: string
+  conversationContext?: string
 }
 
 export type ChatMessage = ChatTurn & {
