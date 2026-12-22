@@ -22,12 +22,6 @@ export function groupKdsOrders(tickets: Ticket[]) {
   }))
 }
 
-export function sortKdsTickets(tickets: Ticket[]) {
-  return [...tickets].sort(
-    (a, b) => a.created - b.created || a.id.localeCompare(b.id),
-  )
-}
-
 function parseQueuedAt(value?: string): number | null {
   if (!value) return null
   const parsed = Date.parse(value)

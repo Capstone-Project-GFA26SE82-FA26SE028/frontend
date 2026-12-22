@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useKds } from './useKds'
 import { useClock } from './useClock'
 import { isTicketLate, matches } from '../utils/format'
-import { groupKdsOrders, sortKdsTickets } from '../utils/orders'
+import { groupKdsOrders } from '../utils/orders'
 import type { Ticket, Status } from '../types'
 
 export function useKdsBoard() {
@@ -19,27 +19,23 @@ export function useKdsBoard() {
   )
   const late = (t: Ticket) => isTicketLate(t, now)
   const orders = groupKdsOrders(active)
-  const shownTickets = sortKdsTickets(
-    active.filter(
-      (t) =>
-        (activeColumn === 'all' || t.status === activeColumn) &&
-        (filter !== 'Long wait' || late(t)) &&
-        matches(
-          `${t.tableCode ? `Bàn ${t.tableCode}` : ''} ${t.order} ${t.id} ${state.dishes.find((r) => r.id === t.dishId)?.name ?? ''}`,
-          query,
-        ),
-    ),
+  const shownTickets = active.filter(
+    (t) =>
+      (activeColumn === 'all' || t.status === activeColumn) &&
+      (filter !== 'Long wait' || late(t)) &&
+      matches(
+        `${t.tableCode ? `Bàn ${t.tableCode}` : ''} ${t.order} ${t.id} ${state.dishes.find((r) => r.id === t.dishId)?.name ?? ''}`,
+        query,
+      ),
   )
-  const shown = orders
-    .filter(
-      (t) =>
-        (filter !== 'Long wait' || t.lines.some(late)) &&
-        matches(
-          `${t.id} ${t.lines.map((line) => `${line.id} ${state.dishes.find((r) => r.id === line.dishId)?.name}`).join(' ')}`,
-          query,
-        ),
-    )
-    .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id))
+  const shown = orders.filter(
+    (t) =>
+      (filter !== 'Long wait' || t.lines.some(late)) &&
+      matches(
+        `${t.id} ${t.lines.map((line) => `${line.id} ${state.dishes.find((r) => r.id === line.dishId)?.name}`).join(' ')}`,
+        query,
+      ),
+  )
   const selectedTicket = tickets.find((t) => t.id === selected)
   const selectedDish = state.dishes.find((r) => r.id === selectedTicket?.dishId)
   const selectedTaskChannel = tasks.find((t) => t.kitchenTaskId === selected)?.channel

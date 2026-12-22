@@ -92,6 +92,7 @@ export function CategoriesPage() {
                 <tr>
                   <th>Mã danh mục</th>
                   <th>Tên danh mục</th>
+                  <th>Độ ưu tiên bếp</th>
                   <th>Trạng thái</th>
                   <th className="text-right">Thao tác</th>
                 </tr>
@@ -104,6 +105,9 @@ export function CategoriesPage() {
                   >
                     <td className="text-slate-500">{category.categoryCode}</td>
                     <td className="font-semibold">{category.categoryName}</td>
+                    <td className="tabular-nums font-medium text-slate-700">
+                      {category.kitchenPriority}
+                    </td>
                     <td>
                       <Badge tone={category.isActive ? 'green' : 'slate'}>
                         {category.isActive
@@ -165,12 +169,21 @@ export function CategoriesPage() {
             onSubmit={(event) => {
               event.preventDefault()
               const data = new FormData(event.currentTarget)
+              const rawPriority = String(data.get('kitchenPriority') ?? '0').trim()
+              const parsedPriority = Number(rawPriority)
+              const kitchenPriority =
+                Number.isInteger(parsedPriority) && parsedPriority >= 0
+                  ? parsedPriority
+                  : 0
               mutation.mutate({
                 method: form.category ? 'put' : 'post',
                 path: form.category
                   ? `/categories/${form.category.categoryId}`
                   : '/categories',
-                body: { categoryName: String(data.get('name')).trim() },
+                body: {
+                  categoryName: String(data.get('name')).trim(),
+                  kitchenPriority,
+                },
               })
             }}
           >
@@ -185,6 +198,23 @@ export function CategoriesPage() {
                 placeholder="Ví dụ: Món chính"
               />
             </Field>
+            <div className="space-y-1.5">
+              <Field label="Độ ưu tiên bếp">
+                <input
+                  name="kitchenPriority"
+                  type="number"
+                  min={0}
+                  step={1}
+                  required
+                  defaultValue={form.category?.kitchenPriority ?? 0}
+                  className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base tabular-nums text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  placeholder="0"
+                />
+              </Field>
+              <p className="text-xs text-slate-500">
+                Số nguyên không âm, số càng lớn ưu tiên nấu càng cao (mặc định 0).
+              </p>
+            </div>
             <FormActions
               pending={mutation.isPending}
               close={() => setForm(null)}
