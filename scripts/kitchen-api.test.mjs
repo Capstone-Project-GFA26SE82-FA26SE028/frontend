@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 import axios from 'axios'
 import { mapKdsState } from '../src/features/kitchen/kds/utils/mapKdsState.ts'
-import { getBatchUrgency, groupKdsOrders, sortKdsTickets } from '../src/features/kitchen/kds/utils/orders.ts'
+import { getBatchUrgency, groupKdsOrders } from '../src/features/kitchen/kds/utils/orders.ts'
 import { formatOrderCode, getTicketTimeUrgency } from '../src/features/kitchen/kds/utils/format.ts'
 
 // Run the actual transport against a deterministic HTTP adapter, without a server or credentials.
@@ -344,16 +344,21 @@ test('cooking urgency shows live mm:ss countdown and overdue time', () => {
   assert.equal(late.label, 'Quá giờ +01:05')
 })
 
-test('sorts KDS tickets strictly FIFO regardless of priority', () => {
-  const tickets = [
-    { id: 't-late-high', order: 'ORD-2', dishId: 'd1', quantity: 1, note: '', vip: true, priority: 50, created: 2000, status: 'Pending' },
-    { id: 't-early-normal', order: 'ORD-1', dishId: 'd1', quantity: 1, note: '', vip: false, priority: 0, created: 1000, status: 'Pending' },
-    { id: 't-mid-normal', order: 'ORD-3', dishId: 'd1', quantity: 1, note: '', vip: false, priority: 0, created: 1500, status: 'Pending' },
-  ]
+test('preserves backend ticket order and does not mark priority > 0 as VIP', () => {
+  const state = mapKdsState({
+    ...input,
+    tasks: [
+      { ...task, kitchenTaskId: 't-high-later', priority: 20, queuedAt: '2026-10-29T03:10:00Z' },
+      { ...task, kitchenTaskId: 't-low-earlier', priority: 0, queuedAt: '2026-10-29T03:00:00Z' },
+    ],
+  })
   assert.deepEqual(
-    sortKdsTickets(tickets).map((t) => t.id),
-    ['t-early-normal', 't-mid-normal', 't-late-high'],
+    state.tickets.map((t) => t.id),
+    ['t-high-later', 't-low-earlier'],
   )
+  assert.equal(state.tickets[0].vip, false)
+  assert.equal(state.tickets[0].priority, 20)
+  assert.equal(state.tickets[1].vip, false)
 })
 
 test('computes batch oldest wait time and flags late batches (>=10m)', () => {
