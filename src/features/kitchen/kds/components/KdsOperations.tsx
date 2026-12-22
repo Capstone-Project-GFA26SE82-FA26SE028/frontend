@@ -4,9 +4,10 @@ import { Icon } from '../../../../components/Icon/Icon'
 import { Modal } from '../../../../components/Modal/Modal'
 import { KdsNoteBox } from './KdsNoteBox'
 import { RecipeModal } from './RecipeModal'
-import { kdsPriorityPresets, kdsRemakePresets } from '../constants'
+import { kdsRemakePresets } from '../constants'
 import { useKds } from '../hooks/useKds'
 import { matches, clock, formatOrderCode } from '../utils/format'
+import { getBatchUrgency } from '../utils/orders'
 import { kdsApi, kdsError, kdsReadPolicy, kdsPollInterval } from '../api/kdsApi'
 
 type KdsOperationsProps = {
@@ -26,6 +27,10 @@ export function KdsOperations({
   dark = false,
 }: KdsOperationsProps = {}) {
   const { tasks, items, batches, run, pending, stationId } = useKds()
+  const currentTime = now ?? Date.now()
+  const lateBatchCount = batches.filter(
+    (batch) => getBatchUrgency(batch, currentTime).isLate,
+  ).length
   const [showBatchModal, setShowBatchModal] = useState(false)
   const [showFireModal, setShowFireModal] = useState(false)
   const [showActionModal, setShowActionModal] = useState(false)
@@ -36,7 +41,6 @@ export function KdsOperations({
 
   // State cho Dish Action Modal
   const [selectedTaskId, setSelectedTaskId] = useState('')
-  const [priorityInput, setPriorityInput] = useState('0')
   const [remakeReason, setRemakeReason] = useState('')
   const [showHistory, setShowHistory] = useState(false)
 
@@ -246,19 +250,35 @@ export function KdsOperations({
           type="button"
           onClick={() => setShowBatchModal(true)}
           className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-all active:scale-[0.97] sm:text-sm ${
-            batches.length > 0
+            lateBatchCount > 0
               ? dark
-                ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100 hover:bg-emerald-400/30'
-                : 'border-emerald-300 bg-emerald-50 text-emerald-900 shadow-xs hover:bg-emerald-100'
-              : dark
-                ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'border-rose-300/70 bg-rose-500/25 text-rose-100 hover:bg-rose-500/35'
+                : 'border-rose-300 bg-rose-50 text-rose-900 shadow-xs hover:bg-rose-100'
+              : batches.length > 0
+                ? dark
+                  ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100 hover:bg-emerald-400/30'
+                  : 'border-emerald-300 bg-emerald-50 text-emerald-900 shadow-xs hover:bg-emerald-100'
+                : dark
+                  ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <Icon name="grid" size={16} className={dark ? 'text-emerald-300' : 'text-emerald-700'} />
+          <Icon
+            name="grid"
+            size={16}
+            className={
+              lateBatchCount > 0
+                ? dark ? 'text-rose-300' : 'text-rose-600'
+                : dark ? 'text-emerald-300' : 'text-emerald-700'
+            }
+          />
           <span>Gom mẻ</span>
           {batches.length > 0 && (
-            <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500 text-[11px] font-extrabold text-white">
+            <span
+              className={`flex size-5 items-center justify-center rounded-full text-[11px] font-extrabold text-white ${
+                lateBatchCount > 0 ? 'bg-rose-600' : 'bg-emerald-500'
+              }`}
+            >
               {batches.length}
             </span>
           )}
@@ -317,7 +337,7 @@ export function KdsOperations({
           }`}
         >
           <Icon name="settings" size={16} className={dark ? 'text-white/80' : 'text-slate-600'} />
-          <span>Ưu tiên / Làm lại</span>
+          <span>Chi tiết / Làm lại</span>
         </button>
 
         {onToggleFocus && (
@@ -345,7 +365,7 @@ export function KdsOperations({
       {showBatchModal && (
         <Modal
           title="Điều phối nấu theo mẻ"
-          subtitle="Tự tách riêng món có ghi chú/topping khác nhau để không nấu lẫn"
+          subtitle="Ưu tiên nhóm có món chờ trễ (≥10 phút) lên đầu, sau đó theo số phần nhiều nhất · Tách riêng theo ghi chú/topping"
           size="wide"
           onClose={() => setShowBatchModal(false)}
         >
@@ -364,6 +384,7 @@ export function KdsOperations({
                 <div className="grid gap-3 sm:grid-cols-2">
                   {batches.map((batch) => {
                     const batchNote = batch.tasks[0]?.note || ''
+                    const urgency = getBatchUrgency(batch, currentTime)
                     const selectedTasks = batch.tasks.filter(
                       (t) => !excludedBatchTaskIds[t.kitchenTaskId],
                     )
@@ -375,9 +396,11 @@ export function KdsOperations({
                       <div
                         key={`${batch.kitchenStationId}-${batch.itemId}-${batch.tasks.map((t) => t.kitchenTaskId).join(',')}`}
                         className={`flex flex-col justify-between rounded-2xl border p-4 transition-all ${
-                          batchNote
-                            ? 'border-amber-300 bg-amber-50/60'
-                            : 'border-emerald-200/80 bg-emerald-50/30'
+                          urgency.isLate
+                            ? 'border-rose-300 bg-rose-50/70'
+                            : batchNote
+                              ? 'border-amber-300 bg-amber-50/60'
+                              : 'border-emerald-200/80 bg-emerald-50/30'
                         }`}
                       >
                         <div>
@@ -386,15 +409,31 @@ export function KdsOperations({
                               <h4 className="text-base font-extrabold text-slate-900">
                                 {batch.itemName}
                               </h4>
-                              <span
-                                className={`mt-1 inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                                  batchNote
-                                    ? 'bg-amber-200/80 text-amber-950'
-                                    : 'bg-emerald-100 text-emerald-800'
-                                }`}
-                              >
-                                {batchNote ? 'Nấu riêng theo yêu cầu' : 'Chuẩn công thức'}
-                              </span>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                {urgency.earliestQueuedAt !== null && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                                      urgency.isLate
+                                        ? 'bg-rose-600 text-white'
+                                        : 'bg-slate-200/80 text-slate-700'
+                                    }`}
+                                  >
+                                    <Icon name="clock" size={11} />
+                                    {urgency.isLate
+                                      ? `Trễ · chờ ${urgency.waitMinutes}p`
+                                      : `Chờ lâu nhất ${urgency.waitMinutes}p`}
+                                  </span>
+                                )}
+                                <span
+                                  className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                    batchNote
+                                      ? 'bg-amber-200/80 text-amber-950'
+                                      : 'bg-emerald-100 text-emerald-800'
+                                  }`}
+                                >
+                                  {batchNote ? 'Nấu riêng theo yêu cầu' : 'Chuẩn công thức'}
+                                </span>
+                              </div>
                             </div>
                             <span className="inline-flex shrink-0 items-center rounded-xl bg-slate-900 px-2.5 py-1 text-xs font-black text-white">
                               {batch.totalQuantity} phần
@@ -414,6 +453,11 @@ export function KdsOperations({
                                 matchedTask?.tableCode,
                                 matchedTask?.channel,
                               )
+                              const queuedAtMs = t.queuedAt
+                                ? Date.parse(t.queuedAt)
+                                : matchedTask?.queuedAt
+                                  ? Date.parse(matchedTask.queuedAt)
+                                  : NaN
                               return (
                                 <label
                                   key={t.kitchenTaskId}
@@ -437,6 +481,11 @@ export function KdsOperations({
                                       className="size-4 shrink-0 rounded text-emerald-700"
                                     />
                                     <span className="truncate">{orderLabel}</span>
+                                    {Number.isFinite(queuedAtMs) && (
+                                      <span className="shrink-0 text-[11px] font-medium text-slate-400 tabular-nums">
+                                        {clock(queuedAtMs)}
+                                      </span>
+                                    )}
                                   </span>
                                   <span className="shrink-0 font-extrabold">
                                     ×{t.quantity} phần
@@ -457,7 +506,11 @@ export function KdsOperations({
                               taskIds: selectedTasks.map((t) => t.kitchenTaskId),
                             })
                           }}
-                          className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-600 py-2.5 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-amber-700 active:scale-[0.98] disabled:opacity-50"
+                          className={`mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-extrabold text-white shadow-xs transition-colors active:scale-[0.98] disabled:opacity-50 ${
+                            urgency.isLate
+                              ? 'bg-rose-600 hover:bg-rose-700'
+                              : 'bg-amber-600 hover:bg-amber-700'
+                          }`}
                         >
                           <Icon name="fire" size={17} />
                           {selectedQty > 0
@@ -600,11 +653,11 @@ export function KdsOperations({
         </Modal>
       )}
 
-      {/* Modal 3: Xử lý món & Làm lại (Dish Remake & Priority) */}
+      {/* Modal 3: Chi tiết & Làm lại món */}
       {showActionModal && (
         <Modal
-          title="Ưu tiên & Làm lại món"
-          subtitle="Điều chỉnh độ ưu tiên hàng đợi hoặc tạo lệnh làm lại món sự cố"
+          title="Chi tiết & Làm lại món"
+          subtitle="Xem chi tiết món hoặc tạo lệnh làm lại món sự cố"
           size="wide"
           onClose={() => {
             setShowActionModal(false)
@@ -635,9 +688,6 @@ export function KdsOperations({
                 onChange={(e) => {
                   setSelectedTaskId(e.target.value)
                   setRemakeReason('')
-                  setPriorityInput(
-                    String(tasks.find((t) => t.kitchenTaskId === e.target.value)?.priority || 0),
-                  )
                 }}
               >
                 <option value="">-- Bấm để chọn món cần xử lý --</option>
@@ -670,7 +720,6 @@ export function KdsOperations({
                 <div className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
                   <p>Trạm: <strong>{task.kitchenStationName}</strong></p>
                   <p>Kênh: <strong>{task.channel || 'DineIn'}</strong></p>
-                  <p>Mức ưu tiên hiện tại: <strong>{task.priority}</strong></p>
                   <p>Ghi chú: <strong className="text-amber-800">{task.note || 'Không có'}</strong></p>
                 </div>
 
@@ -691,36 +740,7 @@ export function KdsOperations({
                   </div>
                 )}
 
-                {/* Khối 1: Đổi mức ưu tiên (1 chạm) */}
-                <div className="border-t border-slate-200/80 pt-3">
-                  <label className="block text-sm font-bold text-slate-800">Điều chỉnh mức ưu tiên:</label>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    {kdsPriorityPresets.map((p) => (
-                      <button
-                        key={p.val}
-                        type="button"
-                        disabled={pending}
-                        onClick={async () => {
-                          setPriorityInput(String(p.val))
-                          await run({
-                            type: 'priority',
-                            id: task.kitchenTaskId,
-                            priority: p.val,
-                          })
-                        }}
-                        className={`min-h-11 rounded-xl px-4 py-2 text-sm font-bold transition-all active:scale-95 ${
-                          Number(priorityInput) === p.val
-                            ? 'bg-slate-900 text-white shadow-xs'
-                            : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        {p.label} ({p.val})
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Khối 2: Làm lại món (Remake) - Có chip chọn nhanh */}
+                {/* Làm lại món (Remake) - Có chip chọn nhanh */}
                 {task.channel !== 'Takeaway' && (
                   <div className="border-t border-slate-200/80 pt-3">
                     <label className="block text-sm font-bold text-rose-800">

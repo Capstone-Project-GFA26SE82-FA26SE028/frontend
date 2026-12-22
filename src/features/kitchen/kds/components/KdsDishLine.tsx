@@ -75,15 +75,11 @@ export function KdsDishLine({
                 )}
                 <span>{urgency.label}</span>
               </span>
-              {(ticket.priority ?? 0) >= 900 ? (
+              {(ticket.priority ?? 0) >= 900 && (
                 <span className="inline-flex items-center rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-extrabold text-rose-800">
                   Làm lại
                 </span>
-              ) : ticket.priority ? (
-                <span className="inline-flex items-center rounded-md border border-slate-200/90 bg-white/80 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                  Ưu tiên {ticket.priority}
-                </span>
-              ) : null}
+              )}
             </div>
           </div>
         </div>

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 import axios from 'axios'
 import { mapKdsState } from '../src/features/kitchen/kds/utils/mapKdsState.ts'
-import { groupKdsOrders } from '../src/features/kitchen/kds/utils/orders.ts'
+import { getBatchUrgency, groupKdsOrders } from '../src/features/kitchen/kds/utils/orders.ts'
 import { formatOrderCode, getTicketTimeUrgency } from '../src/features/kitchen/kds/utils/format.ts'
 
 // Run the actual transport against a deterministic HTTP adapter, without a server or credentials.
@@ -32,6 +32,10 @@ const source = (
   .replace(
     "import { axiosClient } from '../../../../api/axiosClient'",
     'const axiosClient = globalThis.__kitchenTestClient',
+  )
+  .replace(
+    "import { realtimePollInterval } from '../../../../lib/realtimeStatus'",
+    'const realtimePollInterval = (_channel, ms) => ms',
   )
 const compiled = ts.transpileModule(source, {
   compilerOptions: {
@@ -338,4 +342,52 @@ test('cooking urgency shows live mm:ss countdown and overdue time', () => {
   )
   assert.equal(late.status, 'late')
   assert.equal(late.label, 'Quá giờ +01:05')
+})
+
+test('preserves backend ticket order and does not mark priority > 0 as VIP', () => {
+  const state = mapKdsState({
+    ...input,
+    tasks: [
+      { ...task, kitchenTaskId: 't-high-later', priority: 20, queuedAt: '2026-10-29T03:10:00Z' },
+      { ...task, kitchenTaskId: 't-low-earlier', priority: 0, queuedAt: '2026-10-29T03:00:00Z' },
+    ],
+  })
+  assert.deepEqual(
+    state.tickets.map((t) => t.id),
+    ['t-high-later', 't-low-earlier'],
+  )
+  assert.equal(state.tickets[0].vip, false)
+  assert.equal(state.tickets[0].priority, 20)
+  assert.equal(state.tickets[1].vip, false)
+})
+
+test('computes batch oldest wait time and flags late batches (>=10m)', () => {
+  const now = Date.parse('2026-12-23T12:00:00Z')
+  const lateBatch = {
+    itemId: 'late-item',
+    itemName: 'Bún bò',
+    kitchenStationId: 's1',
+    totalQuantity: 3,
+    tasks: [
+      { kitchenTaskId: 't2', orderNumber: 'ORD-2', quantity: 1, queuedAt: '2026-12-23T11:55:00Z' },
+      { kitchenTaskId: 't1', orderNumber: 'ORD-1', quantity: 2, queuedAt: '2026-12-23T11:48:00Z' },
+    ],
+  }
+  const normalBatch = {
+    itemId: 'normal-item',
+    itemName: 'Phở bò',
+    kitchenStationId: 's1',
+    totalQuantity: 4,
+    tasks: [
+      { kitchenTaskId: 't3', orderNumber: 'ORD-3', quantity: 4, queuedAt: '2026-12-23T11:54:00Z' },
+    ],
+  }
+
+  const lateUrgency = getBatchUrgency(lateBatch, now)
+  assert.equal(lateUrgency.isLate, true)
+  assert.equal(lateUrgency.waitMinutes, 12)
+
+  const normalUrgency = getBatchUrgency(normalBatch, now)
+  assert.equal(normalUrgency.isLate, false)
+  assert.equal(normalUrgency.waitMinutes, 6)
 })

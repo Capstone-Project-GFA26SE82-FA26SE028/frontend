@@ -55,7 +55,7 @@ export function mapKdsState({
       ]
         .filter(Boolean)
         .join('\n'),
-      vip: task.priority > 0,
+      vip: false,
       priority: task.priority,
       dueAt: task.dueAt ? Date.parse(task.dueAt) : undefined,
       isLate: task.isLate,

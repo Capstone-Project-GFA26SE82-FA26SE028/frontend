@@ -4,6 +4,7 @@ export const categorySchema = z.object({
   categoryId: z.string(),
   categoryCode: z.string(),
   categoryName: z.string(),
+  kitchenPriority: z.number().int().nonnegative().default(0),
   isActive: z.boolean(),
 })
 export const itemSchema = z.object({
