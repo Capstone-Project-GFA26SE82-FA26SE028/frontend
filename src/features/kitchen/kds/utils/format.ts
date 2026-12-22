@@ -49,17 +49,50 @@ const normalize = (s: string) =>
 export const matches = (value: string, query: string) =>
   normalize(value).includes(normalize(query))
 
+export const LATE_PRIORITY_BOOST = 100
+
 export function isTicketLate(
-  t: { status: string; isLate?: boolean; dueAt?: number; created: number },
+  t: {
+    status: string
+    isLate?: boolean
+    dueAt?: number
+    created: number
+    started?: number
+    estimatedMinutes?: number | null
+  },
   now: number,
 ) {
-  return (
-    !!t.isLate ||
-    (t.status !== 'Ready' &&
-      (t.dueAt
-        ? now >= t.dueAt
-        : t.status === 'Pending' && now - t.created >= 10 * 60000))
-  )
+  if (t.status === 'Ready' || t.status === 'Served' || t.status === 'Cancelled') {
+    return false
+  }
+  if (t.isLate) {
+    return true
+  }
+  if (t.status === 'Cooking') {
+    const started = t.started || t.created
+    if (t.dueAt) {
+      return now >= t.dueAt
+    }
+    if (t.estimatedMinutes && t.estimatedMinutes > 0) {
+      return now - started >= t.estimatedMinutes * 60000
+    }
+    return now - started >= 10 * 60000
+  }
+  if (t.status === 'Pending') {
+    return t.dueAt ? now >= t.dueAt : now - t.created >= 10 * 60000
+  }
+  return false
+}
+
+export function getEffectiveTicketPriority(
+  ticket: { priority?: number },
+  isLate: boolean,
+) {
+  const base = Math.max(0, ticket.priority ?? 0)
+  if (base >= 900) {
+    return base
+  }
+  return base + (isLate ? LATE_PRIORITY_BOOST : 0)
 }
 
 export type TicketTimeStatus = 'normal' | 'warning' | 'late'

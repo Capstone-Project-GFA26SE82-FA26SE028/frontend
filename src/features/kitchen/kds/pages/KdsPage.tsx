@@ -22,6 +22,7 @@ export function KdsPage() {
           filter={m.filter}
           setFilter={m.setFilter}
           active={m.active}
+          lateCount={m.lateCount}
           activeColumn={m.activeColumn}
           setActiveColumn={m.setActiveColumn}
         />

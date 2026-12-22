@@ -9,6 +9,7 @@ type Props = {
   filter: 'All' | 'Long wait'
   setFilter: (value: 'All' | 'Long wait') => void
   active: Ticket[]
+  lateCount?: number
   activeColumn?: 'all' | Status
   setActiveColumn?: (col: 'all' | Status) => void
 }
@@ -19,6 +20,7 @@ export function KdsFilters({
   filter,
   setFilter,
   active,
+  lateCount = 0,
   activeColumn = 'all',
   setActiveColumn,
 }: Props) {
@@ -112,23 +114,44 @@ export function KdsFilters({
           >
             {(
               [
-                { key: 'All', label: 'Tất cả đơn' },
-                { key: 'Long wait', label: 'Chờ lâu (>10p)', icon: 'clock' as const },
+                { key: 'All', label: 'Tất cả đơn', title: 'Hiển thị tất cả món' },
+                {
+                  key: 'Long wait',
+                  label: 'Món trễ',
+                  title: 'Món chờ ≥10 phút hoặc đang nấu quá giờ',
+                  icon: 'clock' as const,
+                },
               ] as const
             ).map((f) => (
               <button
                 key={f.key}
                 type="button"
+                title={f.title}
                 aria-pressed={filter === f.key}
                 className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold transition-all active:scale-95 ${
                   filter === f.key
-                    ? 'bg-emerald-700 text-white shadow-xs'
+                    ? f.key === 'Long wait'
+                      ? 'bg-rose-700 text-white shadow-xs'
+                      : 'bg-emerald-700 text-white shadow-xs'
                     : 'text-slate-700 hover:bg-slate-100'
                 }`}
                 onClick={() => setFilter(f.key)}
               >
                 {'icon' in f && <Icon name={f.icon} size={15} />}
                 <span>{f.label}</span>
+                {f.key === 'Long wait' && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-xs font-black tabular-nums ${
+                      filter === 'Long wait'
+                        ? 'bg-white/25 text-white'
+                        : lateCount > 0
+                          ? 'bg-rose-100 text-rose-800'
+                          : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {lateCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useKds } from './useKds'
 import { useClock } from './useClock'
-import { isTicketLate, matches } from '../utils/format'
+import { getEffectiveTicketPriority, isTicketLate, matches } from '../utils/format'
 import { groupKdsOrders } from '../utils/orders'
 import type { Ticket, Status } from '../types'
 
@@ -19,15 +19,32 @@ export function useKdsBoard() {
   )
   const late = (t: Ticket) => isTicketLate(t, now)
   const orders = groupKdsOrders(active)
-  const shownTickets = active.filter(
-    (t) =>
-      (activeColumn === 'all' || t.status === activeColumn) &&
-      (filter !== 'Long wait' || late(t)) &&
-      matches(
-        `${t.tableCode ? `Bàn ${t.tableCode}` : ''} ${t.order} ${t.id} ${state.dishes.find((r) => r.id === t.dishId)?.name ?? ''}`,
-        query,
-      ),
-  )
+  const lateCount = active.filter(late).length
+  const handleSetFilter = (next: 'All' | 'Long wait') => {
+    setFilter(next)
+    if (next === 'Long wait') {
+      setActiveColumn('all')
+    }
+  }
+  const shownTickets = active
+    .filter(
+      (t) =>
+        (activeColumn === 'all' || t.status === activeColumn) &&
+        (filter !== 'Long wait' || late(t)) &&
+        matches(
+          `${t.tableCode ? `Bàn ${t.tableCode}` : ''} ${t.order} ${t.id} ${state.dishes.find((r) => r.id === t.dishId)?.name ?? ''}`,
+          query,
+        ),
+    )
+    .sort((a, b) => {
+      const aLate = late(a)
+      const bLate = late(b)
+      const priorityDiff =
+        getEffectiveTicketPriority(b, bLate) -
+        getEffectiveTicketPriority(a, aLate)
+      if (priorityDiff !== 0) return priorityDiff
+      return a.created - b.created
+    })
   const shown = orders.filter(
     (t) =>
       (filter !== 'Long wait' || t.lines.some(late)) &&
@@ -59,7 +76,7 @@ export function useKdsBoard() {
     query,
     setQuery,
     filter,
-    setFilter,
+    setFilter: handleSetFilter,
     activeColumn,
     setActiveColumn,
     selected,
@@ -70,6 +87,7 @@ export function useKdsBoard() {
     setNotice,
     active,
     late,
+    lateCount,
     orders,
     shown,
     shownTickets,
