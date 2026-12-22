@@ -21,8 +21,6 @@ export function KdsPage() {
           setQuery={m.setQuery}
           filter={m.filter}
           setFilter={m.setFilter}
-          sort={m.sort}
-          setSort={m.setSort}
           active={m.active}
           activeColumn={m.activeColumn}
           setActiveColumn={m.setActiveColumn}
@@ -72,9 +70,6 @@ export function KdsPage() {
           canRemake={m.selectedTaskChannel !== 'Takeaway'}
           onClose={() => m.setSelected('')}
           onRecipe={m.setRecipeId}
-          onPriority={(priority) =>
-            m.run({ type: 'priority', id: m.selectedTicket!.id, priority })
-          }
           onRemake={(reason) =>
             m.run({ type: 'remake', id: m.selectedTicket!.id, reason })
           }

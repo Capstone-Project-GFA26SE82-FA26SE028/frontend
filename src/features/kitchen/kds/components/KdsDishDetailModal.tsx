@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Icon } from '../../../../components/Icon/Icon'
 import { Modal } from '../../../../components/Modal/Modal'
-import { kdsPriorityPresets, kdsRemakePresets } from '../constants'
+import { kdsRemakePresets } from '../constants'
 import { clock, formatOrderCode } from '../utils/format'
 import { KdsNoteBox } from './KdsNoteBox'
 import type { Ticket, Dish } from '../types'
@@ -13,7 +13,6 @@ export function KdsDishDetailModal({
   canRemake = true,
   onClose,
   onRecipe,
-  onPriority,
   onRemake,
 }: {
   ticket: Ticket
@@ -22,7 +21,6 @@ export function KdsDishDetailModal({
   canRemake?: boolean
   onClose: () => void
   onRecipe: (id: string) => void
-  onPriority?: (priority: number) => Promise<boolean>
   onRemake?: (reason: string) => Promise<boolean>
 }) {
   const [remakeReason, setRemakeReason] = useState('')
@@ -93,32 +91,6 @@ export function KdsDishDetailModal({
           {ticket.started && ` · Bắt đầu ${clock(ticket.started)}`}
           {ticket.finished && ` · Hoàn thành ${clock(ticket.finished)}`}
         </p>
-
-        {onPriority && (
-          <div className="border-t border-slate-100 pt-4">
-            <p className="mb-2 text-sm font-bold text-slate-800">Mức ưu tiên:</p>
-            <div className="grid grid-cols-3 gap-2">
-              {kdsPriorityPresets.map((p) => (
-                <button
-                  key={p.val}
-                  type="button"
-                  disabled={pending}
-                  onClick={async () => {
-                    const ok = await onPriority(p.val)
-                    if (ok) onClose()
-                  }}
-                  className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-bold transition-all active:scale-95 ${
-                    (ticket.priority || 0) === p.val
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         {onRemake && canRemake && !['Hold', 'Served', 'Cancelled'].includes(ticket.status) && (
           <div className="border-t border-slate-100 pt-4">

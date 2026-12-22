@@ -152,5 +152,8 @@ export type KitchenBatch = {
     orderNumber: string
     quantity: number
     note?: string | null
+    priority?: number
+    estimatedMinutes?: number | null
+    queuedAt?: string
   }[]
 }

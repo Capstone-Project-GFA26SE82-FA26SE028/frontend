@@ -1,0 +1,3 @@
+D:\LEARN\Doan-new\frontend\obj\Debug\net9.0\ApiGateway.dll
+D:\LEARN\Doan-new\frontend\obj\Debug\net9.0\refint\ApiGateway.dll
+D:\LEARN\Doan-new\frontend\obj\Debug\net9.0\ApiGateway.pdb
